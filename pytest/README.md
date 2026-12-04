@@ -45,7 +45,7 @@ Each pytest session is one trace. The spans this dashboard uses:
 
 ## Screenshots
 
-Overview, 29 runs of the [httpx](https://github.com/encode/httpx) test suite:
+Overview, 27 runs of the [httpx](https://github.com/encode/httpx) test suite:
 
 ![Overview](assets/overview.png)
 
