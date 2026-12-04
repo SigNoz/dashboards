@@ -39,7 +39,7 @@ Each pytest session is one trace. The spans this dashboard uses:
 - **Failed test executions**: test spans with error status.
 - **Run duration**: session wall-clock time over time, by service.
 - **Slowest tests (p95)**: p50, p95, max and executions per `pytest.nodeid`, so parametrized cases stay separate. A p95 several times the p50 usually means the test waits on the network or on shared state.
-- **Failing tests**: failures per test. Compare with the number of runs: a test that fails in every run is broken, one that fails in some runs is flaky.
+- **Failing tests**: failures per test. Compare with how many times that test ran in the same range (filter Test executions by `pytest.nodeid`): a test that fails every time it runs is broken, one that fails some of the time is flaky.
 - **Fixture cost**: total time, p95 and calls per fixture setup/teardown and scope. A session-scoped fixture's teardown runs after the last test; `pytest --durations` charges it to that test, the trace keeps it separate.
 - **pytest-xdist worker busy time**: one row per run and worker. If the longest worker is about twice the shortest, the run waits on one worker; try `--dist worksteal`.
 
