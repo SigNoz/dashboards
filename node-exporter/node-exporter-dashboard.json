@@ -14,66 +14,71 @@
     {
       "key": "tag",
       "value": "host"
+    },
+    {
+      "key": "tag",
+      "value": "linux"
     }
   ],
   "spec": {
     "display": {
       "name": "Prometheus Node Exporter",
-      "description": "Linux host health from Prometheus Node Exporter metrics ingested by SigNoz."
+      "description": "CPU, memory, disk, filesystem, and network usage of a Linux host, from Prometheus Node Exporter metrics."
     },
     "variables": [
       {
         "kind": "ListVariable",
         "spec": {
           "display": {
-            "name": "job",
-            "description": "Node Exporter scrape job"
+            "name": "service.name",
+            "description": "Prometheus scrape job (the job label). Defaults to node-exporter; pick your job if it has another name."
           },
-          "defaultValue": [],
           "allowAllValue": true,
           "allowMultiple": true,
           "customAllValue": "",
           "capturingRegexp": "",
           "sort": "alphabetical-asc",
           "plugin": {
-            "kind": "signoz/QueryVariable",
+            "kind": "signoz/DynamicVariable",
             "spec": {
-              "queryValue": "SELECT JSONExtractString(labels, 'service.name') AS job FROM signoz_metrics.distributed_time_series_v4_1day WHERE metric_name = 'node_uname_info' AND job != '' GROUP BY job ORDER BY job"
+              "name": "service.name",
+              "signal": "metrics"
             }
           },
-          "name": "job"
+          "name": "service.name",
+          "defaultValue": ["node-exporter"]
         }
       },
       {
         "kind": "ListVariable",
         "spec": {
           "display": {
-            "name": "instance",
-            "description": "Node Exporter host instance"
+            "name": "service.instance.id",
+            "description": "Node Exporter target (the instance label)."
           },
-          "defaultValue": [],
-          "allowAllValue": true,
-          "allowMultiple": true,
+          "allowAllValue": false,
+          "allowMultiple": false,
           "customAllValue": "",
           "capturingRegexp": "",
           "sort": "alphabetical-asc",
           "plugin": {
-            "kind": "signoz/QueryVariable",
+            "kind": "signoz/DynamicVariable",
             "spec": {
-              "queryValue": "SELECT JSONExtractString(labels, 'service.instance.id') AS instance FROM signoz_metrics.distributed_time_series_v4_1day WHERE metric_name = 'node_uname_info' AND JSONExtractString(labels, 'service.name') IN $job AND instance != '' GROUP BY instance ORDER BY instance"
+              "name": "service.instance.id",
+              "signal": "metrics"
             }
           },
-          "name": "instance"
+          "name": "service.instance.id"
         }
       }
     ],
     "panels": {
-      "0a354c8b-86f2-4f16-9f85-0c38486592f0": {
+      "cb82a2f3-87bf-534e-98e3-7f26ca667dc2": {
         "kind": "Panel",
         "spec": {
           "display": {
-            "name": "CPU Usage",
-            "description": "Non-idle CPU time averaged across cores for each selected instance."
+            "name": "CPU Used",
+            "description": "Share of CPU time not spent idle, averaged across cores. Latest value in the time range."
           },
           "plugin": {
             "kind": "signoz/NumberPanel",
@@ -87,17 +92,17 @@
               },
               "thresholds": [
                 {
-                  "value": 80,
-                  "operator": "above",
-                  "unit": "percent",
-                  "color": "Orange",
-                  "format": "text"
-                },
-                {
                   "value": 90,
                   "operator": "above",
                   "unit": "percent",
                   "color": "Red",
+                  "format": "text"
+                },
+                {
+                  "value": 80,
+                  "operator": "above",
+                  "unit": "percent",
+                  "color": "Orange",
                   "format": "text"
                 }
               ]
@@ -129,16 +134,9 @@
                           ],
                           "disabled": true,
                           "filter": {
-                            "expression": "service.name IN $job AND service.instance.id IN $instance AND mode = 'idle'"
+                            "expression": "service.name IN $service.name AND service.instance.id = $service.instance.id AND mode = 'idle'"
                           },
-                          "groupBy": [
-                            {
-                              "name": "service.instance.id",
-                              "signal": "metrics",
-                              "fieldContext": "resource",
-                              "fieldDataType": "string"
-                            }
-                          ],
+                          "groupBy": [],
                           "order": [],
                           "selectFields": [],
                           "functions": [],
@@ -157,7 +155,16 @@
                           "having": {
                             "expression": ""
                           },
-                          "legend": "{{service.instance.id}}"
+                          "legend": "",
+                          "order": [
+                            {
+                              "key": {
+                                "name": "__result"
+                              },
+                              "direction": "desc"
+                            }
+                          ],
+                          "limit": 1
                         }
                       }
                     ]
@@ -169,12 +176,12 @@
           "links": []
         }
       },
-      "20e9e43b-a741-4b28-94b7-fcaed650f5d7": {
+      "dd626d82-6157-5908-b3ee-e7b39618e5d6": {
         "kind": "Panel",
         "spec": {
           "display": {
-            "name": "Memory Usage",
-            "description": "Used memory calculated from MemAvailable and total memory."
+            "name": "Memory Used",
+            "description": "Used memory, as 1 - MemAvailable / MemTotal. Latest value in the time range."
           },
           "plugin": {
             "kind": "signoz/NumberPanel",
@@ -188,17 +195,17 @@
               },
               "thresholds": [
                 {
-                  "value": 80,
-                  "operator": "above",
-                  "unit": "percent",
-                  "color": "Orange",
-                  "format": "text"
-                },
-                {
                   "value": 90,
                   "operator": "above",
                   "unit": "percent",
                   "color": "Red",
+                  "format": "text"
+                },
+                {
+                  "value": 80,
+                  "operator": "above",
+                  "unit": "percent",
+                  "color": "Orange",
                   "format": "text"
                 }
               ]
@@ -230,16 +237,9 @@
                           ],
                           "disabled": true,
                           "filter": {
-                            "expression": "service.name IN $job AND service.instance.id IN $instance"
+                            "expression": "service.name IN $service.name AND service.instance.id = $service.instance.id"
                           },
-                          "groupBy": [
-                            {
-                              "name": "service.instance.id",
-                              "signal": "metrics",
-                              "fieldContext": "resource",
-                              "fieldDataType": "string"
-                            }
-                          ],
+                          "groupBy": [],
                           "order": [],
                           "selectFields": [],
                           "functions": [],
@@ -267,16 +267,9 @@
                           ],
                           "disabled": true,
                           "filter": {
-                            "expression": "service.name IN $job AND service.instance.id IN $instance"
+                            "expression": "service.name IN $service.name AND service.instance.id = $service.instance.id"
                           },
-                          "groupBy": [
-                            {
-                              "name": "service.instance.id",
-                              "signal": "metrics",
-                              "fieldContext": "resource",
-                              "fieldDataType": "string"
-                            }
-                          ],
+                          "groupBy": [],
                           "order": [],
                           "selectFields": [],
                           "functions": [],
@@ -295,7 +288,16 @@
                           "having": {
                             "expression": ""
                           },
-                          "legend": "{{service.instance.id}}"
+                          "legend": "",
+                          "order": [
+                            {
+                              "key": {
+                                "name": "__result"
+                              },
+                              "direction": "desc"
+                            }
+                          ],
+                          "limit": 1
                         }
                       }
                     ]
@@ -307,12 +309,12 @@
           "links": []
         }
       },
-      "3bf35ec3-31e9-41af-b6ae-10808d13990d": {
+      "ebc22309-16c5-58cc-b0f4-01b3b27eb1ae": {
         "kind": "Panel",
         "spec": {
           "display": {
-            "name": "Filesystem Usage",
-            "description": "Used filesystem capacity by mountpoint. Pseudo and container filesystems are excluded."
+            "name": "Highest Filesystem Usage",
+            "description": "Used share of the fullest filesystem, counting space that is not available to non-root users. See the Filesystem section for each mountpoint."
           },
           "plugin": {
             "kind": "signoz/NumberPanel",
@@ -326,17 +328,17 @@
               },
               "thresholds": [
                 {
-                  "value": 80,
-                  "operator": "above",
-                  "unit": "percent",
-                  "color": "Orange",
-                  "format": "text"
-                },
-                {
                   "value": 90,
                   "operator": "above",
                   "unit": "percent",
                   "color": "Red",
+                  "format": "text"
+                },
+                {
+                  "value": 80,
+                  "operator": "above",
+                  "unit": "percent",
+                  "color": "Orange",
                   "format": "text"
                 }
               ]
@@ -368,23 +370,11 @@
                           ],
                           "disabled": true,
                           "filter": {
-                            "expression": "service.name IN $job AND service.instance.id IN $instance AND device != '' AND fstype NOT IN ('tmpfs', 'devtmpfs', 'overlay', 'squashfs', 'proc', 'sysfs', 'cgroup', 'cgroup2')"
+                            "expression": "service.name IN $service.name AND service.instance.id = $service.instance.id AND device != '' AND fstype NOT IN ('tmpfs', 'devtmpfs', 'overlay', 'squashfs', 'proc', 'sysfs', 'cgroup', 'cgroup2')"
                           },
                           "groupBy": [
                             {
-                              "name": "service.instance.id",
-                              "signal": "metrics",
-                              "fieldContext": "resource",
-                              "fieldDataType": "string"
-                            },
-                            {
                               "name": "mountpoint",
-                              "signal": "metrics",
-                              "fieldContext": "attribute",
-                              "fieldDataType": "string"
-                            },
-                            {
-                              "name": "device",
                               "signal": "metrics",
                               "fieldContext": "attribute",
                               "fieldDataType": "string"
@@ -417,23 +407,11 @@
                           ],
                           "disabled": true,
                           "filter": {
-                            "expression": "service.name IN $job AND service.instance.id IN $instance AND device != '' AND fstype NOT IN ('tmpfs', 'devtmpfs', 'overlay', 'squashfs', 'proc', 'sysfs', 'cgroup', 'cgroup2')"
+                            "expression": "service.name IN $service.name AND service.instance.id = $service.instance.id AND device != '' AND fstype NOT IN ('tmpfs', 'devtmpfs', 'overlay', 'squashfs', 'proc', 'sysfs', 'cgroup', 'cgroup2')"
                           },
                           "groupBy": [
                             {
-                              "name": "service.instance.id",
-                              "signal": "metrics",
-                              "fieldContext": "resource",
-                              "fieldDataType": "string"
-                            },
-                            {
                               "name": "mountpoint",
-                              "signal": "metrics",
-                              "fieldContext": "attribute",
-                              "fieldDataType": "string"
-                            },
-                            {
-                              "name": "device",
                               "signal": "metrics",
                               "fieldContext": "attribute",
                               "fieldDataType": "string"
@@ -457,7 +435,16 @@
                           "having": {
                             "expression": ""
                           },
-                          "legend": "{{service.instance.id}} {{mountpoint}}"
+                          "legend": "",
+                          "order": [
+                            {
+                              "key": {
+                                "name": "__result"
+                              },
+                              "direction": "desc"
+                            }
+                          ],
+                          "limit": 1
                         }
                       }
                     ]
@@ -469,12 +456,12 @@
           "links": []
         }
       },
-      "4c16f8fd-7399-471a-801e-436680525da6": {
+      "266c8dbb-aa8b-5b03-a364-c564165082f9": {
         "kind": "Panel",
         "spec": {
           "display": {
             "name": "Uptime",
-            "description": "Elapsed time since the host booted."
+            "description": "Time since the host last booted."
           },
           "plugin": {
             "kind": "signoz/NumberPanel",
@@ -508,23 +495,16 @@
                             {
                               "metricName": "node_time_seconds",
                               "temporality": "unspecified",
-                              "timeAggregation": "avg",
-                              "spaceAggregation": "avg",
+                              "timeAggregation": "latest",
+                              "spaceAggregation": "max",
                               "reduceTo": "last"
                             }
                           ],
                           "disabled": true,
                           "filter": {
-                            "expression": "service.name IN $job AND service.instance.id IN $instance"
+                            "expression": "service.name IN $service.name AND service.instance.id = $service.instance.id"
                           },
-                          "groupBy": [
-                            {
-                              "name": "service.instance.id",
-                              "signal": "metrics",
-                              "fieldContext": "resource",
-                              "fieldDataType": "string"
-                            }
-                          ],
+                          "groupBy": [],
                           "order": [],
                           "selectFields": [],
                           "functions": [],
@@ -545,23 +525,16 @@
                             {
                               "metricName": "node_boot_time_seconds",
                               "temporality": "unspecified",
-                              "timeAggregation": "avg",
-                              "spaceAggregation": "avg",
+                              "timeAggregation": "latest",
+                              "spaceAggregation": "max",
                               "reduceTo": "last"
                             }
                           ],
                           "disabled": true,
                           "filter": {
-                            "expression": "service.name IN $job AND service.instance.id IN $instance"
+                            "expression": "service.name IN $service.name AND service.instance.id = $service.instance.id"
                           },
-                          "groupBy": [
-                            {
-                              "name": "service.instance.id",
-                              "signal": "metrics",
-                              "fieldContext": "resource",
-                              "fieldDataType": "string"
-                            }
-                          ],
+                          "groupBy": [],
                           "order": [],
                           "selectFields": [],
                           "functions": [],
@@ -580,7 +553,16 @@
                           "having": {
                             "expression": ""
                           },
-                          "legend": "{{service.instance.id}}"
+                          "legend": "",
+                          "order": [
+                            {
+                              "key": {
+                                "name": "__result"
+                              },
+                              "direction": "desc"
+                            }
+                          ],
+                          "limit": 1
                         }
                       }
                     ]
@@ -592,33 +574,366 @@
           "links": []
         }
       },
-      "5d776d5a-73f4-44c5-89a1-e95a0b3200e1": {
+      "c0c41700-b9c0-563d-8849-135a183c3109": {
+        "kind": "Panel",
+        "spec": {
+          "display": {
+            "name": "Load Average (1m)",
+            "description": "Average number of runnable and waiting processes over the last minute."
+          },
+          "plugin": {
+            "kind": "signoz/NumberPanel",
+            "spec": {
+              "visualization": {
+                "timePreference": "global_time"
+              },
+              "formatting": {
+                "unit": "none",
+                "decimalPrecision": "2"
+              },
+              "thresholds": null
+            }
+          },
+          "queries": [
+            {
+              "kind": "scalar",
+              "spec": {
+                "plugin": {
+                  "kind": "signoz/CompositeQuery",
+                  "spec": {
+                    "queries": [
+                      {
+                        "type": "builder_query",
+                        "spec": {
+                          "name": "A",
+                          "stepInterval": 60,
+                          "signal": "metrics",
+                          "source": "",
+                          "aggregations": [
+                            {
+                              "metricName": "node_load1",
+                              "temporality": "unspecified",
+                              "timeAggregation": "avg",
+                              "spaceAggregation": "avg",
+                              "reduceTo": "last"
+                            }
+                          ],
+                          "disabled": false,
+                          "filter": {
+                            "expression": "service.name IN $service.name AND service.instance.id = $service.instance.id"
+                          },
+                          "groupBy": [],
+                          "order": [
+                            {
+                              "key": {
+                                "name": "avg(avg(node_load1))"
+                              },
+                              "direction": "desc"
+                            }
+                          ],
+                          "selectFields": [],
+                          "functions": [],
+                          "legend": "",
+                          "having": {
+                            "expression": ""
+                          },
+                          "limit": 50
+                        }
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          ],
+          "links": []
+        }
+      },
+      "d8bd1c77-b720-557a-8fba-fccc817a266e": {
+        "kind": "Panel",
+        "spec": {
+          "display": {
+            "name": "CPU Cores",
+            "description": "Number of CPU cores on the host."
+          },
+          "plugin": {
+            "kind": "signoz/NumberPanel",
+            "spec": {
+              "visualization": {
+                "timePreference": "global_time"
+              },
+              "formatting": {
+                "unit": "none",
+                "decimalPrecision": "0"
+              },
+              "thresholds": null
+            }
+          },
+          "queries": [
+            {
+              "kind": "scalar",
+              "spec": {
+                "plugin": {
+                  "kind": "signoz/CompositeQuery",
+                  "spec": {
+                    "queries": [
+                      {
+                        "type": "builder_query",
+                        "spec": {
+                          "name": "A",
+                          "stepInterval": 60,
+                          "signal": "metrics",
+                          "source": "",
+                          "aggregations": [
+                            {
+                              "metricName": "node_cpu_seconds_total",
+                              "temporality": "cumulative",
+                              "timeAggregation": "latest",
+                              "spaceAggregation": "count",
+                              "reduceTo": "last"
+                            }
+                          ],
+                          "disabled": false,
+                          "filter": {
+                            "expression": "service.name IN $service.name AND service.instance.id = $service.instance.id AND mode = 'idle'"
+                          },
+                          "groupBy": [],
+                          "order": [
+                            {
+                              "key": {
+                                "name": "count(latest(node_cpu_seconds_total))"
+                              },
+                              "direction": "desc"
+                            }
+                          ],
+                          "selectFields": [],
+                          "functions": [],
+                          "legend": "",
+                          "having": {
+                            "expression": ""
+                          },
+                          "limit": 50
+                        }
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          ],
+          "links": []
+        }
+      },
+      "7b787bff-b4a2-5f2b-a454-481750ca1401": {
+        "kind": "Panel",
+        "spec": {
+          "display": {
+            "name": "Total Memory",
+            "description": "Total usable memory on the host."
+          },
+          "plugin": {
+            "kind": "signoz/NumberPanel",
+            "spec": {
+              "visualization": {
+                "timePreference": "global_time"
+              },
+              "formatting": {
+                "unit": "bytes",
+                "decimalPrecision": "2"
+              },
+              "thresholds": null
+            }
+          },
+          "queries": [
+            {
+              "kind": "scalar",
+              "spec": {
+                "plugin": {
+                  "kind": "signoz/CompositeQuery",
+                  "spec": {
+                    "queries": [
+                      {
+                        "type": "builder_query",
+                        "spec": {
+                          "name": "A",
+                          "stepInterval": 60,
+                          "signal": "metrics",
+                          "source": "",
+                          "aggregations": [
+                            {
+                              "metricName": "node_memory_MemTotal_bytes",
+                              "temporality": "unspecified",
+                              "timeAggregation": "avg",
+                              "spaceAggregation": "avg",
+                              "reduceTo": "last"
+                            }
+                          ],
+                          "disabled": false,
+                          "filter": {
+                            "expression": "service.name IN $service.name AND service.instance.id = $service.instance.id"
+                          },
+                          "groupBy": [],
+                          "order": [
+                            {
+                              "key": {
+                                "name": "avg(avg(node_memory_MemTotal_bytes))"
+                              },
+                              "direction": "desc"
+                            }
+                          ],
+                          "selectFields": [],
+                          "functions": [],
+                          "legend": "",
+                          "having": {
+                            "expression": ""
+                          },
+                          "limit": 50
+                        }
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          ],
+          "links": []
+        }
+      },
+      "61395a10-05dc-58bb-9e42-122da78959f5": {
+        "kind": "Panel",
+        "spec": {
+          "display": {
+            "name": "Swap Used",
+            "description": "Swap space in use. Shows 0 when the host has no swap."
+          },
+          "plugin": {
+            "kind": "signoz/NumberPanel",
+            "spec": {
+              "visualization": {
+                "timePreference": "global_time"
+              },
+              "formatting": {
+                "unit": "bytes",
+                "decimalPrecision": "2"
+              },
+              "thresholds": null
+            }
+          },
+          "queries": [
+            {
+              "kind": "scalar",
+              "spec": {
+                "plugin": {
+                  "kind": "signoz/CompositeQuery",
+                  "spec": {
+                    "queries": [
+                      {
+                        "type": "builder_query",
+                        "spec": {
+                          "name": "A",
+                          "stepInterval": 60,
+                          "signal": "metrics",
+                          "source": "",
+                          "aggregations": [
+                            {
+                              "metricName": "node_memory_SwapTotal_bytes",
+                              "temporality": "unspecified",
+                              "timeAggregation": "avg",
+                              "spaceAggregation": "avg",
+                              "reduceTo": "last"
+                            }
+                          ],
+                          "disabled": true,
+                          "filter": {
+                            "expression": "service.name IN $service.name AND service.instance.id = $service.instance.id"
+                          },
+                          "groupBy": [],
+                          "order": [],
+                          "selectFields": [],
+                          "functions": [],
+                          "legend": "",
+                          "having": {
+                            "expression": ""
+                          }
+                        }
+                      },
+                      {
+                        "type": "builder_query",
+                        "spec": {
+                          "name": "B",
+                          "stepInterval": 60,
+                          "signal": "metrics",
+                          "source": "",
+                          "aggregations": [
+                            {
+                              "metricName": "node_memory_SwapFree_bytes",
+                              "temporality": "unspecified",
+                              "timeAggregation": "avg",
+                              "spaceAggregation": "avg",
+                              "reduceTo": "last"
+                            }
+                          ],
+                          "disabled": true,
+                          "filter": {
+                            "expression": "service.name IN $service.name AND service.instance.id = $service.instance.id"
+                          },
+                          "groupBy": [],
+                          "order": [],
+                          "selectFields": [],
+                          "functions": [],
+                          "legend": "",
+                          "having": {
+                            "expression": ""
+                          }
+                        }
+                      },
+                      {
+                        "type": "builder_formula",
+                        "spec": {
+                          "name": "F1",
+                          "expression": "A - B",
+                          "disabled": false,
+                          "having": {
+                            "expression": ""
+                          },
+                          "legend": "",
+                          "order": [
+                            {
+                              "key": {
+                                "name": "__result"
+                              },
+                              "direction": "desc"
+                            }
+                          ],
+                          "limit": 1
+                        }
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          ],
+          "links": []
+        }
+      },
+      "2cc4b01b-e191-5490-bd20-193a92e4bc81": {
         "kind": "Panel",
         "spec": {
           "display": {
             "name": "CPU Usage by Mode",
-            "description": "Per-mode CPU rate excluding idle time."
+            "description": "Share of CPU time in each non-idle mode, averaged across cores."
           },
           "plugin": {
             "kind": "signoz/TimeSeriesPanel",
             "spec": {
               "visualization": {
                 "timePreference": "global_time",
-                "fillSpans": true
+                "fillSpans": false
               },
               "formatting": {
                 "unit": "percent",
                 "decimalPrecision": "2"
-              },
-              "chartAppearance": {
-                "lineInterpolation": "linear",
-                "showPoints": false,
-                "lineStyle": "solid",
-                "fillMode": "solid",
-                "spanGaps": {
-                  "fillOnlyBelow": false,
-                  "fillLessThan": ""
-                }
               },
               "axes": {
                 "softMin": 0,
@@ -630,7 +945,17 @@
                 "mode": "list",
                 "customColors": {}
               },
-              "thresholds": null
+              "thresholds": null,
+              "chartAppearance": {
+                "lineInterpolation": "linear",
+                "showPoints": false,
+                "lineStyle": "solid",
+                "fillMode": "none",
+                "spanGaps": {
+                  "fillOnlyBelow": false,
+                  "fillLessThan": ""
+                }
+              }
             }
           },
           "queries": [
@@ -653,21 +978,14 @@
                               "metricName": "node_cpu_seconds_total",
                               "temporality": "cumulative",
                               "timeAggregation": "rate",
-                              "spaceAggregation": "avg",
-                              "reduceTo": "avg"
+                              "spaceAggregation": "avg"
                             }
                           ],
                           "disabled": true,
                           "filter": {
-                            "expression": "service.name IN $job AND service.instance.id IN $instance AND mode != 'idle'"
+                            "expression": "service.name IN $service.name AND service.instance.id = $service.instance.id AND mode != 'idle'"
                           },
                           "groupBy": [
-                            {
-                              "name": "service.instance.id",
-                              "signal": "metrics",
-                              "fieldContext": "resource",
-                              "fieldDataType": "string"
-                            },
                             {
                               "name": "mode",
                               "signal": "metrics",
@@ -693,7 +1011,16 @@
                           "having": {
                             "expression": ""
                           },
-                          "legend": "{{service.instance.id}} {{mode}}"
+                          "legend": "{{mode}}",
+                          "order": [
+                            {
+                              "key": {
+                                "name": "__result"
+                              },
+                              "direction": "desc"
+                            }
+                          ],
+                          "limit": 50
                         }
                       }
                     ]
@@ -705,12 +1032,12 @@
           "links": []
         }
       },
-      "6a997beb-6988-48f3-9e7c-721818583a16": {
+      "ae7cda9c-6143-561a-b693-609d25d7bc26": {
         "kind": "Panel",
         "spec": {
           "display": {
-            "name": "System Load",
-            "description": "One, five, and fifteen minute system load averages."
+            "name": "Load Average",
+            "description": "Average number of runnable and waiting processes over 1, 5, and 15 minutes."
           },
           "plugin": {
             "kind": "signoz/TimeSeriesPanel",
@@ -723,6 +1050,17 @@
                 "unit": "none",
                 "decimalPrecision": "2"
               },
+              "axes": {
+                "softMin": 0,
+                "softMax": null,
+                "isLogScale": false
+              },
+              "legend": {
+                "position": "bottom",
+                "mode": "list",
+                "customColors": {}
+              },
+              "thresholds": null,
               "chartAppearance": {
                 "lineInterpolation": "linear",
                 "showPoints": false,
@@ -732,18 +1070,7 @@
                   "fillOnlyBelow": false,
                   "fillLessThan": ""
                 }
-              },
-              "axes": {
-                "softMin": 0,
-                "softMax": 0,
-                "isLogScale": false
-              },
-              "legend": {
-                "position": "bottom",
-                "mode": "list",
-                "customColors": {}
-              },
-              "thresholds": null
+              }
             }
           },
           "queries": [
@@ -766,29 +1093,29 @@
                               "metricName": "node_load1",
                               "temporality": "unspecified",
                               "timeAggregation": "avg",
-                              "spaceAggregation": "avg",
-                              "reduceTo": "avg"
+                              "spaceAggregation": "avg"
                             }
                           ],
                           "disabled": false,
                           "filter": {
-                            "expression": "service.name IN $job AND service.instance.id IN $instance"
+                            "expression": "service.name IN $service.name AND service.instance.id = $service.instance.id"
                           },
-                          "groupBy": [
+                          "groupBy": [],
+                          "order": [
                             {
-                              "name": "service.instance.id",
-                              "signal": "metrics",
-                              "fieldContext": "resource",
-                              "fieldDataType": "string"
+                              "key": {
+                                "name": "avg(avg(node_load1))"
+                              },
+                              "direction": "desc"
                             }
                           ],
-                          "order": [],
                           "selectFields": [],
                           "functions": [],
-                          "legend": "{{service.instance.id}} 1m",
+                          "legend": "1m",
                           "having": {
                             "expression": ""
-                          }
+                          },
+                          "limit": 50
                         }
                       },
                       {
@@ -803,29 +1130,29 @@
                               "metricName": "node_load5",
                               "temporality": "unspecified",
                               "timeAggregation": "avg",
-                              "spaceAggregation": "avg",
-                              "reduceTo": "avg"
+                              "spaceAggregation": "avg"
                             }
                           ],
                           "disabled": false,
                           "filter": {
-                            "expression": "service.name IN $job AND service.instance.id IN $instance"
+                            "expression": "service.name IN $service.name AND service.instance.id = $service.instance.id"
                           },
-                          "groupBy": [
+                          "groupBy": [],
+                          "order": [
                             {
-                              "name": "service.instance.id",
-                              "signal": "metrics",
-                              "fieldContext": "resource",
-                              "fieldDataType": "string"
+                              "key": {
+                                "name": "avg(avg(node_load5))"
+                              },
+                              "direction": "desc"
                             }
                           ],
-                          "order": [],
                           "selectFields": [],
                           "functions": [],
-                          "legend": "{{service.instance.id}} 5m",
+                          "legend": "5m",
                           "having": {
                             "expression": ""
-                          }
+                          },
+                          "limit": 50
                         }
                       },
                       {
@@ -840,29 +1167,29 @@
                               "metricName": "node_load15",
                               "temporality": "unspecified",
                               "timeAggregation": "avg",
-                              "spaceAggregation": "avg",
-                              "reduceTo": "avg"
+                              "spaceAggregation": "avg"
                             }
                           ],
                           "disabled": false,
                           "filter": {
-                            "expression": "service.name IN $job AND service.instance.id IN $instance"
+                            "expression": "service.name IN $service.name AND service.instance.id = $service.instance.id"
                           },
-                          "groupBy": [
+                          "groupBy": [],
+                          "order": [
                             {
-                              "name": "service.instance.id",
-                              "signal": "metrics",
-                              "fieldContext": "resource",
-                              "fieldDataType": "string"
+                              "key": {
+                                "name": "avg(avg(node_load15))"
+                              },
+                              "direction": "desc"
                             }
                           ],
-                          "order": [],
                           "selectFields": [],
                           "functions": [],
-                          "legend": "{{service.instance.id}} 15m",
+                          "legend": "15m",
                           "having": {
                             "expression": ""
-                          }
+                          },
+                          "limit": 50
                         }
                       }
                     ]
@@ -874,37 +1201,27 @@
           "links": []
         }
       },
-      "7bb92147-a82d-4ef4-92ee-7c2f4ea0cc64": {
+      "ada99732-8d59-5ace-94d1-666bdd7ae93b": {
         "kind": "Panel",
         "spec": {
           "display": {
             "name": "Memory Composition",
-            "description": "Free, cached, buffered, and reclaimable memory by instance."
+            "description": "Free, cached, buffer, and reclaimable slab memory."
           },
           "plugin": {
             "kind": "signoz/TimeSeriesPanel",
             "spec": {
               "visualization": {
                 "timePreference": "global_time",
-                "fillSpans": true
+                "fillSpans": false
               },
               "formatting": {
                 "unit": "bytes",
                 "decimalPrecision": "2"
               },
-              "chartAppearance": {
-                "lineInterpolation": "linear",
-                "showPoints": false,
-                "lineStyle": "solid",
-                "fillMode": "solid",
-                "spanGaps": {
-                  "fillOnlyBelow": false,
-                  "fillLessThan": ""
-                }
-              },
               "axes": {
                 "softMin": 0,
-                "softMax": 0,
+                "softMax": null,
                 "isLogScale": false
               },
               "legend": {
@@ -912,7 +1229,17 @@
                 "mode": "list",
                 "customColors": {}
               },
-              "thresholds": null
+              "thresholds": null,
+              "chartAppearance": {
+                "lineInterpolation": "linear",
+                "showPoints": false,
+                "lineStyle": "solid",
+                "fillMode": "none",
+                "spanGaps": {
+                  "fillOnlyBelow": false,
+                  "fillLessThan": ""
+                }
+              }
             }
           },
           "queries": [
@@ -935,29 +1262,29 @@
                               "metricName": "node_memory_MemFree_bytes",
                               "temporality": "unspecified",
                               "timeAggregation": "avg",
-                              "spaceAggregation": "avg",
-                              "reduceTo": "avg"
+                              "spaceAggregation": "avg"
                             }
                           ],
                           "disabled": false,
                           "filter": {
-                            "expression": "service.name IN $job AND service.instance.id IN $instance"
+                            "expression": "service.name IN $service.name AND service.instance.id = $service.instance.id"
                           },
-                          "groupBy": [
+                          "groupBy": [],
+                          "order": [
                             {
-                              "name": "service.instance.id",
-                              "signal": "metrics",
-                              "fieldContext": "resource",
-                              "fieldDataType": "string"
+                              "key": {
+                                "name": "avg(avg(node_memory_MemFree_bytes))"
+                              },
+                              "direction": "desc"
                             }
                           ],
-                          "order": [],
                           "selectFields": [],
                           "functions": [],
-                          "legend": "{{service.instance.id}} free",
+                          "legend": "free",
                           "having": {
                             "expression": ""
-                          }
+                          },
+                          "limit": 50
                         }
                       },
                       {
@@ -972,29 +1299,29 @@
                               "metricName": "node_memory_Cached_bytes",
                               "temporality": "unspecified",
                               "timeAggregation": "avg",
-                              "spaceAggregation": "avg",
-                              "reduceTo": "avg"
+                              "spaceAggregation": "avg"
                             }
                           ],
                           "disabled": false,
                           "filter": {
-                            "expression": "service.name IN $job AND service.instance.id IN $instance"
+                            "expression": "service.name IN $service.name AND service.instance.id = $service.instance.id"
                           },
-                          "groupBy": [
+                          "groupBy": [],
+                          "order": [
                             {
-                              "name": "service.instance.id",
-                              "signal": "metrics",
-                              "fieldContext": "resource",
-                              "fieldDataType": "string"
+                              "key": {
+                                "name": "avg(avg(node_memory_Cached_bytes))"
+                              },
+                              "direction": "desc"
                             }
                           ],
-                          "order": [],
                           "selectFields": [],
                           "functions": [],
-                          "legend": "{{service.instance.id}} cached",
+                          "legend": "cached",
                           "having": {
                             "expression": ""
-                          }
+                          },
+                          "limit": 50
                         }
                       },
                       {
@@ -1009,29 +1336,29 @@
                               "metricName": "node_memory_Buffers_bytes",
                               "temporality": "unspecified",
                               "timeAggregation": "avg",
-                              "spaceAggregation": "avg",
-                              "reduceTo": "avg"
+                              "spaceAggregation": "avg"
                             }
                           ],
                           "disabled": false,
                           "filter": {
-                            "expression": "service.name IN $job AND service.instance.id IN $instance"
+                            "expression": "service.name IN $service.name AND service.instance.id = $service.instance.id"
                           },
-                          "groupBy": [
+                          "groupBy": [],
+                          "order": [
                             {
-                              "name": "service.instance.id",
-                              "signal": "metrics",
-                              "fieldContext": "resource",
-                              "fieldDataType": "string"
+                              "key": {
+                                "name": "avg(avg(node_memory_Buffers_bytes))"
+                              },
+                              "direction": "desc"
                             }
                           ],
-                          "order": [],
                           "selectFields": [],
                           "functions": [],
-                          "legend": "{{service.instance.id}} buffers",
+                          "legend": "buffers",
                           "having": {
                             "expression": ""
-                          }
+                          },
+                          "limit": 50
                         }
                       },
                       {
@@ -1046,29 +1373,29 @@
                               "metricName": "node_memory_SReclaimable_bytes",
                               "temporality": "unspecified",
                               "timeAggregation": "avg",
-                              "spaceAggregation": "avg",
-                              "reduceTo": "avg"
+                              "spaceAggregation": "avg"
                             }
                           ],
                           "disabled": false,
                           "filter": {
-                            "expression": "service.name IN $job AND service.instance.id IN $instance"
+                            "expression": "service.name IN $service.name AND service.instance.id = $service.instance.id"
                           },
-                          "groupBy": [
+                          "groupBy": [],
+                          "order": [
                             {
-                              "name": "service.instance.id",
-                              "signal": "metrics",
-                              "fieldContext": "resource",
-                              "fieldDataType": "string"
+                              "key": {
+                                "name": "avg(avg(node_memory_SReclaimable_bytes))"
+                              },
+                              "direction": "desc"
                             }
                           ],
-                          "order": [],
                           "selectFields": [],
                           "functions": [],
-                          "legend": "{{service.instance.id}} reclaimable",
+                          "legend": "reclaimable slab",
                           "having": {
                             "expression": ""
-                          }
+                          },
+                          "limit": 50
                         }
                       }
                     ]
@@ -1080,44 +1407,50 @@
           "links": []
         }
       },
-      "8ca397ec-d956-4a3d-97ce-f901bb7bafdd": {
+      "bd59c911-64c6-5ce8-830c-f2f173c72ee6": {
         "kind": "Panel",
         "spec": {
           "display": {
-            "name": "File Descriptor Usage",
-            "description": "Allocated file descriptors as a percentage of the system maximum."
+            "name": "Allocated File Descriptors",
+            "description": "File descriptors allocated on the host."
           },
           "plugin": {
-            "kind": "signoz/NumberPanel",
+            "kind": "signoz/TimeSeriesPanel",
             "spec": {
               "visualization": {
-                "timePreference": "global_time"
+                "timePreference": "global_time",
+                "fillSpans": false
               },
               "formatting": {
-                "unit": "percent",
-                "decimalPrecision": "2"
+                "unit": "none",
+                "decimalPrecision": "0"
               },
-              "thresholds": [
-                {
-                  "value": 80,
-                  "operator": "above",
-                  "unit": "percent",
-                  "color": "Orange",
-                  "format": "text"
-                },
-                {
-                  "value": 90,
-                  "operator": "above",
-                  "unit": "percent",
-                  "color": "Red",
-                  "format": "text"
+              "axes": {
+                "softMin": 0,
+                "softMax": null,
+                "isLogScale": false
+              },
+              "legend": {
+                "position": "bottom",
+                "mode": "list",
+                "customColors": {}
+              },
+              "thresholds": null,
+              "chartAppearance": {
+                "lineInterpolation": "linear",
+                "showPoints": false,
+                "lineStyle": "solid",
+                "fillMode": "none",
+                "spanGaps": {
+                  "fillOnlyBelow": false,
+                  "fillLessThan": ""
                 }
-              ]
+              }
             }
           },
           "queries": [
             {
-              "kind": "scalar",
+              "kind": "time_series",
               "spec": {
                 "plugin": {
                   "kind": "signoz/CompositeQuery",
@@ -1135,78 +1468,29 @@
                               "metricName": "node_filefd_allocated",
                               "temporality": "unspecified",
                               "timeAggregation": "avg",
-                              "spaceAggregation": "avg",
-                              "reduceTo": "last"
+                              "spaceAggregation": "max"
                             }
                           ],
-                          "disabled": true,
-                          "filter": {
-                            "expression": "service.name IN $job AND service.instance.id IN $instance"
-                          },
-                          "groupBy": [
-                            {
-                              "name": "service.instance.id",
-                              "signal": "metrics",
-                              "fieldContext": "resource",
-                              "fieldDataType": "string"
-                            }
-                          ],
-                          "order": [],
-                          "selectFields": [],
-                          "functions": [],
-                          "legend": "",
-                          "having": {
-                            "expression": ""
-                          }
-                        }
-                      },
-                      {
-                        "type": "builder_query",
-                        "spec": {
-                          "name": "B",
-                          "stepInterval": 60,
-                          "signal": "metrics",
-                          "source": "",
-                          "aggregations": [
-                            {
-                              "metricName": "node_filefd_maximum",
-                              "temporality": "unspecified",
-                              "timeAggregation": "avg",
-                              "spaceAggregation": "avg",
-                              "reduceTo": "last"
-                            }
-                          ],
-                          "disabled": true,
-                          "filter": {
-                            "expression": "service.name IN $job AND service.instance.id IN $instance"
-                          },
-                          "groupBy": [
-                            {
-                              "name": "service.instance.id",
-                              "signal": "metrics",
-                              "fieldContext": "resource",
-                              "fieldDataType": "string"
-                            }
-                          ],
-                          "order": [],
-                          "selectFields": [],
-                          "functions": [],
-                          "legend": "",
-                          "having": {
-                            "expression": ""
-                          }
-                        }
-                      },
-                      {
-                        "type": "builder_formula",
-                        "spec": {
-                          "name": "F1",
-                          "expression": "A / B * 100",
                           "disabled": false,
+                          "filter": {
+                            "expression": "service.name IN $service.name AND service.instance.id = $service.instance.id"
+                          },
+                          "groupBy": [],
+                          "order": [
+                            {
+                              "key": {
+                                "name": "max(avg(node_filefd_allocated))"
+                              },
+                              "direction": "desc"
+                            }
+                          ],
+                          "selectFields": [],
+                          "functions": [],
+                          "legend": "allocated",
                           "having": {
                             "expression": ""
                           },
-                          "legend": "{{service.instance.id}}"
+                          "limit": 50
                         }
                       }
                     ]
@@ -1218,12 +1502,110 @@
           "links": []
         }
       },
-      "9df5691c-ca99-4454-bdce-c05a6ad68269": {
+      "364c3bdf-2591-5370-95e0-8f810a3edc2b": {
         "kind": "Panel",
         "spec": {
           "display": {
-            "name": "Disk I/O Throughput",
-            "description": "Read and write throughput by block device. Loop, RAM, and device-mapper control devices are excluded."
+            "name": "OOM Kills",
+            "description": "Processes that the kernel out-of-memory killer ended in each interval."
+          },
+          "plugin": {
+            "kind": "signoz/BarChartPanel",
+            "spec": {
+              "visualization": {
+                "timePreference": "global_time",
+                "fillSpans": false,
+                "stackedBarChart": false
+              },
+              "formatting": {
+                "unit": "none",
+                "decimalPrecision": "0"
+              },
+              "axes": {
+                "softMin": 0,
+                "softMax": null,
+                "isLogScale": false
+              },
+              "legend": {
+                "position": "bottom",
+                "mode": "list",
+                "customColors": {}
+              },
+              "thresholds": null
+            }
+          },
+          "queries": [
+            {
+              "kind": "time_series",
+              "spec": {
+                "plugin": {
+                  "kind": "signoz/CompositeQuery",
+                  "spec": {
+                    "queries": [
+                      {
+                        "type": "builder_query",
+                        "spec": {
+                          "name": "A",
+                          "stepInterval": 60,
+                          "signal": "metrics",
+                          "source": "",
+                          "aggregations": [
+                            {
+                              "metricName": "node_vmstat_oom_kill",
+                              "temporality": "unspecified",
+                              "timeAggregation": "max",
+                              "spaceAggregation": "max"
+                            }
+                          ],
+                          "disabled": false,
+                          "filter": {
+                            "expression": "service.name IN $service.name AND service.instance.id = $service.instance.id"
+                          },
+                          "groupBy": [],
+                          "order": [
+                            {
+                              "key": {
+                                "name": "max(max(node_vmstat_oom_kill))"
+                              },
+                              "direction": "desc"
+                            }
+                          ],
+                          "selectFields": [],
+                          "functions": [
+                            {
+                              "name": "runningDiff"
+                            },
+                            {
+                              "name": "clampMin",
+                              "args": [
+                                {
+                                  "value": 0
+                                }
+                              ]
+                            }
+                          ],
+                          "legend": "OOM kills",
+                          "having": {
+                            "expression": ""
+                          },
+                          "limit": 50
+                        }
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          ],
+          "links": []
+        }
+      },
+      "65ed0d31-62b3-5ebf-98a9-56a5291bbaa9": {
+        "kind": "Panel",
+        "spec": {
+          "display": {
+            "name": "Disk Throughput",
+            "description": "Bytes read and written per second on each block device. The panel leaves out loop, RAM, and device-mapper control devices."
           },
           "plugin": {
             "kind": "signoz/TimeSeriesPanel",
@@ -1236,6 +1618,17 @@
                 "unit": "Bps",
                 "decimalPrecision": "2"
               },
+              "axes": {
+                "softMin": 0,
+                "softMax": null,
+                "isLogScale": false
+              },
+              "legend": {
+                "position": "bottom",
+                "mode": "list",
+                "customColors": {}
+              },
+              "thresholds": null,
               "chartAppearance": {
                 "lineInterpolation": "linear",
                 "showPoints": false,
@@ -1245,18 +1638,7 @@
                   "fillOnlyBelow": false,
                   "fillLessThan": ""
                 }
-              },
-              "axes": {
-                "softMin": 0,
-                "softMax": 0,
-                "isLogScale": false
-              },
-              "legend": {
-                "position": "bottom",
-                "mode": "list",
-                "customColors": {}
-              },
-              "thresholds": null
+              }
             }
           },
           "queries": [
@@ -1279,21 +1661,14 @@
                               "metricName": "node_disk_read_bytes_total",
                               "temporality": "cumulative",
                               "timeAggregation": "rate",
-                              "spaceAggregation": "sum",
-                              "reduceTo": "sum"
+                              "spaceAggregation": "sum"
                             }
                           ],
                           "disabled": false,
                           "filter": {
-                            "expression": "service.name IN $job AND service.instance.id IN $instance AND device NOT LIKE 'loop%' AND device NOT LIKE 'ram%' AND device != 'dm-control'"
+                            "expression": "service.name IN $service.name AND service.instance.id = $service.instance.id AND device NOT LIKE 'loop%' AND device NOT LIKE 'ram%' AND device != 'dm-control'"
                           },
                           "groupBy": [
-                            {
-                              "name": "service.instance.id",
-                              "signal": "metrics",
-                              "fieldContext": "resource",
-                              "fieldDataType": "string"
-                            },
                             {
                               "name": "device",
                               "signal": "metrics",
@@ -1301,13 +1676,21 @@
                               "fieldDataType": "string"
                             }
                           ],
-                          "order": [],
+                          "order": [
+                            {
+                              "key": {
+                                "name": "sum(rate(node_disk_read_bytes_total))"
+                              },
+                              "direction": "desc"
+                            }
+                          ],
                           "selectFields": [],
                           "functions": [],
-                          "legend": "{{service.instance.id}} {{device}} read",
+                          "legend": "{{device}} read",
                           "having": {
                             "expression": ""
-                          }
+                          },
+                          "limit": 50
                         }
                       },
                       {
@@ -1322,21 +1705,14 @@
                               "metricName": "node_disk_written_bytes_total",
                               "temporality": "cumulative",
                               "timeAggregation": "rate",
-                              "spaceAggregation": "sum",
-                              "reduceTo": "sum"
+                              "spaceAggregation": "sum"
                             }
                           ],
                           "disabled": false,
                           "filter": {
-                            "expression": "service.name IN $job AND service.instance.id IN $instance AND device NOT LIKE 'loop%' AND device NOT LIKE 'ram%' AND device != 'dm-control'"
+                            "expression": "service.name IN $service.name AND service.instance.id = $service.instance.id AND device NOT LIKE 'loop%' AND device NOT LIKE 'ram%' AND device != 'dm-control'"
                           },
                           "groupBy": [
-                            {
-                              "name": "service.instance.id",
-                              "signal": "metrics",
-                              "fieldContext": "resource",
-                              "fieldDataType": "string"
-                            },
                             {
                               "name": "device",
                               "signal": "metrics",
@@ -1344,13 +1720,21 @@
                               "fieldDataType": "string"
                             }
                           ],
-                          "order": [],
+                          "order": [
+                            {
+                              "key": {
+                                "name": "sum(rate(node_disk_written_bytes_total))"
+                              },
+                              "direction": "desc"
+                            }
+                          ],
                           "selectFields": [],
                           "functions": [],
-                          "legend": "{{service.instance.id}} {{device}} write",
+                          "legend": "{{device}} write",
                           "having": {
                             "expression": ""
-                          }
+                          },
+                          "limit": 50
                         }
                       }
                     ]
@@ -1362,12 +1746,158 @@
           "links": []
         }
       },
-      "aeb0c7df-a8f2-448f-a997-c60bcb9076be": {
+      "90e72448-6d2d-5cb6-a24a-69dfbf781b48": {
         "kind": "Panel",
         "spec": {
           "display": {
-            "name": "Disk I/O Utilization",
-            "description": "Percentage of wall time each block device spent processing I/O."
+            "name": "Disk IOPS",
+            "description": "Read and write operations completed per second on each block device."
+          },
+          "plugin": {
+            "kind": "signoz/TimeSeriesPanel",
+            "spec": {
+              "visualization": {
+                "timePreference": "global_time",
+                "fillSpans": false
+              },
+              "formatting": {
+                "unit": "iops",
+                "decimalPrecision": "2"
+              },
+              "axes": {
+                "softMin": 0,
+                "softMax": null,
+                "isLogScale": false
+              },
+              "legend": {
+                "position": "bottom",
+                "mode": "list",
+                "customColors": {}
+              },
+              "thresholds": null,
+              "chartAppearance": {
+                "lineInterpolation": "linear",
+                "showPoints": false,
+                "lineStyle": "solid",
+                "fillMode": "none",
+                "spanGaps": {
+                  "fillOnlyBelow": false,
+                  "fillLessThan": ""
+                }
+              }
+            }
+          },
+          "queries": [
+            {
+              "kind": "time_series",
+              "spec": {
+                "plugin": {
+                  "kind": "signoz/CompositeQuery",
+                  "spec": {
+                    "queries": [
+                      {
+                        "type": "builder_query",
+                        "spec": {
+                          "name": "A",
+                          "stepInterval": 60,
+                          "signal": "metrics",
+                          "source": "",
+                          "aggregations": [
+                            {
+                              "metricName": "node_disk_reads_completed_total",
+                              "temporality": "cumulative",
+                              "timeAggregation": "rate",
+                              "spaceAggregation": "sum"
+                            }
+                          ],
+                          "disabled": false,
+                          "filter": {
+                            "expression": "service.name IN $service.name AND service.instance.id = $service.instance.id AND device NOT LIKE 'loop%' AND device NOT LIKE 'ram%' AND device != 'dm-control'"
+                          },
+                          "groupBy": [
+                            {
+                              "name": "device",
+                              "signal": "metrics",
+                              "fieldContext": "attribute",
+                              "fieldDataType": "string"
+                            }
+                          ],
+                          "order": [
+                            {
+                              "key": {
+                                "name": "sum(rate(node_disk_reads_completed_total))"
+                              },
+                              "direction": "desc"
+                            }
+                          ],
+                          "selectFields": [],
+                          "functions": [],
+                          "legend": "{{device}} read",
+                          "having": {
+                            "expression": ""
+                          },
+                          "limit": 50
+                        }
+                      },
+                      {
+                        "type": "builder_query",
+                        "spec": {
+                          "name": "B",
+                          "stepInterval": 60,
+                          "signal": "metrics",
+                          "source": "",
+                          "aggregations": [
+                            {
+                              "metricName": "node_disk_writes_completed_total",
+                              "temporality": "cumulative",
+                              "timeAggregation": "rate",
+                              "spaceAggregation": "sum"
+                            }
+                          ],
+                          "disabled": false,
+                          "filter": {
+                            "expression": "service.name IN $service.name AND service.instance.id = $service.instance.id AND device NOT LIKE 'loop%' AND device NOT LIKE 'ram%' AND device != 'dm-control'"
+                          },
+                          "groupBy": [
+                            {
+                              "name": "device",
+                              "signal": "metrics",
+                              "fieldContext": "attribute",
+                              "fieldDataType": "string"
+                            }
+                          ],
+                          "order": [
+                            {
+                              "key": {
+                                "name": "sum(rate(node_disk_writes_completed_total))"
+                              },
+                              "direction": "desc"
+                            }
+                          ],
+                          "selectFields": [],
+                          "functions": [],
+                          "legend": "{{device}} write",
+                          "having": {
+                            "expression": ""
+                          },
+                          "limit": 50
+                        }
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          ],
+          "links": []
+        }
+      },
+      "e4ea2b82-3fb8-5440-b92e-07d1814f0abc": {
+        "kind": "Panel",
+        "spec": {
+          "display": {
+            "name": "Disk Utilization",
+            "description": "Share of time each block device spent on I/O."
           },
           "plugin": {
             "kind": "signoz/TimeSeriesPanel",
@@ -1380,16 +1910,6 @@
                 "unit": "percent",
                 "decimalPrecision": "2"
               },
-              "chartAppearance": {
-                "lineInterpolation": "linear",
-                "showPoints": false,
-                "lineStyle": "solid",
-                "fillMode": "none",
-                "spanGaps": {
-                  "fillOnlyBelow": false,
-                  "fillLessThan": ""
-                }
-              },
               "axes": {
                 "softMin": 0,
                 "softMax": 100,
@@ -1400,7 +1920,17 @@
                 "mode": "list",
                 "customColors": {}
               },
-              "thresholds": null
+              "thresholds": null,
+              "chartAppearance": {
+                "lineInterpolation": "linear",
+                "showPoints": false,
+                "lineStyle": "solid",
+                "fillMode": "none",
+                "spanGaps": {
+                  "fillOnlyBelow": false,
+                  "fillLessThan": ""
+                }
+              }
             }
           },
           "queries": [
@@ -1423,21 +1953,14 @@
                               "metricName": "node_disk_io_time_seconds_total",
                               "temporality": "cumulative",
                               "timeAggregation": "rate",
-                              "spaceAggregation": "sum",
-                              "reduceTo": "sum"
+                              "spaceAggregation": "sum"
                             }
                           ],
                           "disabled": true,
                           "filter": {
-                            "expression": "service.name IN $job AND service.instance.id IN $instance AND device NOT LIKE 'loop%' AND device NOT LIKE 'ram%' AND device != 'dm-control'"
+                            "expression": "service.name IN $service.name AND service.instance.id = $service.instance.id AND device NOT LIKE 'loop%' AND device NOT LIKE 'ram%' AND device != 'dm-control'"
                           },
                           "groupBy": [
-                            {
-                              "name": "service.instance.id",
-                              "signal": "metrics",
-                              "fieldContext": "resource",
-                              "fieldDataType": "string"
-                            },
                             {
                               "name": "device",
                               "signal": "metrics",
@@ -1463,7 +1986,16 @@
                           "having": {
                             "expression": ""
                           },
-                          "legend": "{{service.instance.id}} {{device}}"
+                          "legend": "{{device}}",
+                          "order": [
+                            {
+                              "key": {
+                                "name": "__result"
+                              },
+                              "direction": "desc"
+                            }
+                          ],
+                          "limit": 50
                         }
                       }
                     ]
@@ -1475,12 +2007,318 @@
           "links": []
         }
       },
-      "be990862-75f4-49be-a5f7-0a6fd150da6c": {
+      "9d4e78f8-88b1-540c-92ae-6658dc9839d2": {
+        "kind": "Panel",
+        "spec": {
+          "display": {
+            "name": "Filesystem Usage by Mountpoint",
+            "description": "Used share of each mountpoint, counting space that is not available to non-root users. The panel leaves out tmpfs, devtmpfs, overlay, squashfs, proc, sysfs, and cgroup filesystems."
+          },
+          "plugin": {
+            "kind": "signoz/TimeSeriesPanel",
+            "spec": {
+              "visualization": {
+                "timePreference": "global_time",
+                "fillSpans": false
+              },
+              "formatting": {
+                "unit": "percent",
+                "decimalPrecision": "2"
+              },
+              "axes": {
+                "softMin": 0,
+                "softMax": 100,
+                "isLogScale": false
+              },
+              "legend": {
+                "position": "bottom",
+                "mode": "list",
+                "customColors": {}
+              },
+              "thresholds": null,
+              "chartAppearance": {
+                "lineInterpolation": "linear",
+                "showPoints": false,
+                "lineStyle": "solid",
+                "fillMode": "none",
+                "spanGaps": {
+                  "fillOnlyBelow": false,
+                  "fillLessThan": ""
+                }
+              }
+            }
+          },
+          "queries": [
+            {
+              "kind": "time_series",
+              "spec": {
+                "plugin": {
+                  "kind": "signoz/CompositeQuery",
+                  "spec": {
+                    "queries": [
+                      {
+                        "type": "builder_query",
+                        "spec": {
+                          "name": "A",
+                          "stepInterval": 60,
+                          "signal": "metrics",
+                          "source": "",
+                          "aggregations": [
+                            {
+                              "metricName": "node_filesystem_avail_bytes",
+                              "temporality": "unspecified",
+                              "timeAggregation": "avg",
+                              "spaceAggregation": "avg",
+                              "reduceTo": "last"
+                            }
+                          ],
+                          "disabled": true,
+                          "filter": {
+                            "expression": "service.name IN $service.name AND service.instance.id = $service.instance.id AND device != '' AND fstype NOT IN ('tmpfs', 'devtmpfs', 'overlay', 'squashfs', 'proc', 'sysfs', 'cgroup', 'cgroup2')"
+                          },
+                          "groupBy": [
+                            {
+                              "name": "mountpoint",
+                              "signal": "metrics",
+                              "fieldContext": "attribute",
+                              "fieldDataType": "string"
+                            }
+                          ],
+                          "order": [],
+                          "selectFields": [],
+                          "functions": [],
+                          "legend": "",
+                          "having": {
+                            "expression": ""
+                          }
+                        }
+                      },
+                      {
+                        "type": "builder_query",
+                        "spec": {
+                          "name": "B",
+                          "stepInterval": 60,
+                          "signal": "metrics",
+                          "source": "",
+                          "aggregations": [
+                            {
+                              "metricName": "node_filesystem_size_bytes",
+                              "temporality": "unspecified",
+                              "timeAggregation": "avg",
+                              "spaceAggregation": "avg",
+                              "reduceTo": "last"
+                            }
+                          ],
+                          "disabled": true,
+                          "filter": {
+                            "expression": "service.name IN $service.name AND service.instance.id = $service.instance.id AND device != '' AND fstype NOT IN ('tmpfs', 'devtmpfs', 'overlay', 'squashfs', 'proc', 'sysfs', 'cgroup', 'cgroup2')"
+                          },
+                          "groupBy": [
+                            {
+                              "name": "mountpoint",
+                              "signal": "metrics",
+                              "fieldContext": "attribute",
+                              "fieldDataType": "string"
+                            }
+                          ],
+                          "order": [],
+                          "selectFields": [],
+                          "functions": [],
+                          "legend": "",
+                          "having": {
+                            "expression": ""
+                          }
+                        }
+                      },
+                      {
+                        "type": "builder_formula",
+                        "spec": {
+                          "name": "F1",
+                          "expression": "(1 - A / B) * 100",
+                          "disabled": false,
+                          "having": {
+                            "expression": ""
+                          },
+                          "legend": "{{mountpoint}}",
+                          "order": [
+                            {
+                              "key": {
+                                "name": "__result"
+                              },
+                              "direction": "desc"
+                            }
+                          ],
+                          "limit": 50
+                        }
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          ],
+          "links": []
+        }
+      },
+      "84f0468b-71fe-561a-8e17-5c90f3b880e4": {
+        "kind": "Panel",
+        "spec": {
+          "display": {
+            "name": "Inode Usage by Mountpoint",
+            "description": "Used share of the inodes on each mountpoint. A filesystem with no free inodes cannot create files, even when it has free space."
+          },
+          "plugin": {
+            "kind": "signoz/TimeSeriesPanel",
+            "spec": {
+              "visualization": {
+                "timePreference": "global_time",
+                "fillSpans": false
+              },
+              "formatting": {
+                "unit": "percent",
+                "decimalPrecision": "2"
+              },
+              "axes": {
+                "softMin": 0,
+                "softMax": 100,
+                "isLogScale": false
+              },
+              "legend": {
+                "position": "bottom",
+                "mode": "list",
+                "customColors": {}
+              },
+              "thresholds": null,
+              "chartAppearance": {
+                "lineInterpolation": "linear",
+                "showPoints": false,
+                "lineStyle": "solid",
+                "fillMode": "none",
+                "spanGaps": {
+                  "fillOnlyBelow": false,
+                  "fillLessThan": ""
+                }
+              }
+            }
+          },
+          "queries": [
+            {
+              "kind": "time_series",
+              "spec": {
+                "plugin": {
+                  "kind": "signoz/CompositeQuery",
+                  "spec": {
+                    "queries": [
+                      {
+                        "type": "builder_query",
+                        "spec": {
+                          "name": "A",
+                          "stepInterval": 60,
+                          "signal": "metrics",
+                          "source": "",
+                          "aggregations": [
+                            {
+                              "metricName": "node_filesystem_files_free",
+                              "temporality": "unspecified",
+                              "timeAggregation": "avg",
+                              "spaceAggregation": "avg",
+                              "reduceTo": "last"
+                            }
+                          ],
+                          "disabled": true,
+                          "filter": {
+                            "expression": "service.name IN $service.name AND service.instance.id = $service.instance.id AND device != '' AND fstype NOT IN ('tmpfs', 'devtmpfs', 'overlay', 'squashfs', 'proc', 'sysfs', 'cgroup', 'cgroup2')"
+                          },
+                          "groupBy": [
+                            {
+                              "name": "mountpoint",
+                              "signal": "metrics",
+                              "fieldContext": "attribute",
+                              "fieldDataType": "string"
+                            }
+                          ],
+                          "order": [],
+                          "selectFields": [],
+                          "functions": [],
+                          "legend": "",
+                          "having": {
+                            "expression": ""
+                          }
+                        }
+                      },
+                      {
+                        "type": "builder_query",
+                        "spec": {
+                          "name": "B",
+                          "stepInterval": 60,
+                          "signal": "metrics",
+                          "source": "",
+                          "aggregations": [
+                            {
+                              "metricName": "node_filesystem_files",
+                              "temporality": "unspecified",
+                              "timeAggregation": "avg",
+                              "spaceAggregation": "avg",
+                              "reduceTo": "last"
+                            }
+                          ],
+                          "disabled": true,
+                          "filter": {
+                            "expression": "service.name IN $service.name AND service.instance.id = $service.instance.id AND device != '' AND fstype NOT IN ('tmpfs', 'devtmpfs', 'overlay', 'squashfs', 'proc', 'sysfs', 'cgroup', 'cgroup2')"
+                          },
+                          "groupBy": [
+                            {
+                              "name": "mountpoint",
+                              "signal": "metrics",
+                              "fieldContext": "attribute",
+                              "fieldDataType": "string"
+                            }
+                          ],
+                          "order": [],
+                          "selectFields": [],
+                          "functions": [],
+                          "legend": "",
+                          "having": {
+                            "expression": ""
+                          }
+                        }
+                      },
+                      {
+                        "type": "builder_formula",
+                        "spec": {
+                          "name": "F1",
+                          "expression": "(1 - A / B) * 100",
+                          "disabled": false,
+                          "having": {
+                            "expression": ""
+                          },
+                          "legend": "{{mountpoint}}",
+                          "order": [
+                            {
+                              "key": {
+                                "name": "__result"
+                              },
+                              "direction": "desc"
+                            }
+                          ],
+                          "limit": 50
+                        }
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          ],
+          "links": []
+        }
+      },
+      "19cd1cb0-987a-5fca-8b55-fe07645538dc": {
         "kind": "Panel",
         "spec": {
           "display": {
             "name": "Network Throughput",
-            "description": "Receive and transmit throughput by network device, excluding loopback."
+            "description": "Bytes received and sent per second on each network interface except loopback."
           },
           "plugin": {
             "kind": "signoz/TimeSeriesPanel",
@@ -1493,6 +2331,17 @@
                 "unit": "Bps",
                 "decimalPrecision": "2"
               },
+              "axes": {
+                "softMin": 0,
+                "softMax": null,
+                "isLogScale": false
+              },
+              "legend": {
+                "position": "bottom",
+                "mode": "list",
+                "customColors": {}
+              },
+              "thresholds": null,
               "chartAppearance": {
                 "lineInterpolation": "linear",
                 "showPoints": false,
@@ -1502,18 +2351,7 @@
                   "fillOnlyBelow": false,
                   "fillLessThan": ""
                 }
-              },
-              "axes": {
-                "softMin": 0,
-                "softMax": 0,
-                "isLogScale": false
-              },
-              "legend": {
-                "position": "bottom",
-                "mode": "list",
-                "customColors": {}
-              },
-              "thresholds": null
+              }
             }
           },
           "queries": [
@@ -1536,21 +2374,14 @@
                               "metricName": "node_network_receive_bytes_total",
                               "temporality": "cumulative",
                               "timeAggregation": "rate",
-                              "spaceAggregation": "sum",
-                              "reduceTo": "sum"
+                              "spaceAggregation": "sum"
                             }
                           ],
                           "disabled": false,
                           "filter": {
-                            "expression": "service.name IN $job AND service.instance.id IN $instance AND device != 'lo'"
+                            "expression": "service.name IN $service.name AND service.instance.id = $service.instance.id AND device != 'lo'"
                           },
                           "groupBy": [
-                            {
-                              "name": "service.instance.id",
-                              "signal": "metrics",
-                              "fieldContext": "resource",
-                              "fieldDataType": "string"
-                            },
                             {
                               "name": "device",
                               "signal": "metrics",
@@ -1558,13 +2389,21 @@
                               "fieldDataType": "string"
                             }
                           ],
-                          "order": [],
+                          "order": [
+                            {
+                              "key": {
+                                "name": "sum(rate(node_network_receive_bytes_total))"
+                              },
+                              "direction": "desc"
+                            }
+                          ],
                           "selectFields": [],
                           "functions": [],
-                          "legend": "{{service.instance.id}} {{device}} receive",
+                          "legend": "{{device}} receive",
                           "having": {
                             "expression": ""
-                          }
+                          },
+                          "limit": 50
                         }
                       },
                       {
@@ -1579,21 +2418,14 @@
                               "metricName": "node_network_transmit_bytes_total",
                               "temporality": "cumulative",
                               "timeAggregation": "rate",
-                              "spaceAggregation": "sum",
-                              "reduceTo": "sum"
+                              "spaceAggregation": "sum"
                             }
                           ],
                           "disabled": false,
                           "filter": {
-                            "expression": "service.name IN $job AND service.instance.id IN $instance AND device != 'lo'"
+                            "expression": "service.name IN $service.name AND service.instance.id = $service.instance.id AND device != 'lo'"
                           },
                           "groupBy": [
-                            {
-                              "name": "service.instance.id",
-                              "signal": "metrics",
-                              "fieldContext": "resource",
-                              "fieldDataType": "string"
-                            },
                             {
                               "name": "device",
                               "signal": "metrics",
@@ -1601,13 +2433,21 @@
                               "fieldDataType": "string"
                             }
                           ],
-                          "order": [],
+                          "order": [
+                            {
+                              "key": {
+                                "name": "sum(rate(node_network_transmit_bytes_total))"
+                              },
+                              "direction": "desc"
+                            }
+                          ],
                           "selectFields": [],
                           "functions": [],
-                          "legend": "{{service.instance.id}} {{device}} transmit",
+                          "legend": "{{device}} transmit",
                           "having": {
                             "expression": ""
-                          }
+                          },
+                          "limit": 50
                         }
                       }
                     ]
@@ -1619,12 +2459,12 @@
           "links": []
         }
       },
-      "cfa3b429-14a1-473e-bd38-4e8adb328d12": {
+      "a80397e0-9ca4-529e-9f63-6fcf9b199718": {
         "kind": "Panel",
         "spec": {
           "display": {
             "name": "Network Errors and Drops",
-            "description": "Per-second receive and transmit errors and dropped packets, excluding loopback."
+            "description": "Receive and transmit errors and dropped packets per second on each network interface except loopback."
           },
           "plugin": {
             "kind": "signoz/TimeSeriesPanel",
@@ -1637,6 +2477,17 @@
                 "unit": "ops",
                 "decimalPrecision": "2"
               },
+              "axes": {
+                "softMin": 0,
+                "softMax": null,
+                "isLogScale": false
+              },
+              "legend": {
+                "position": "bottom",
+                "mode": "list",
+                "customColors": {}
+              },
+              "thresholds": null,
               "chartAppearance": {
                 "lineInterpolation": "linear",
                 "showPoints": false,
@@ -1646,18 +2497,7 @@
                   "fillOnlyBelow": false,
                   "fillLessThan": ""
                 }
-              },
-              "axes": {
-                "softMin": 0,
-                "softMax": 0,
-                "isLogScale": false
-              },
-              "legend": {
-                "position": "bottom",
-                "mode": "list",
-                "customColors": {}
-              },
-              "thresholds": null
+              }
             }
           },
           "queries": [
@@ -1680,21 +2520,14 @@
                               "metricName": "node_network_receive_errs_total",
                               "temporality": "cumulative",
                               "timeAggregation": "rate",
-                              "spaceAggregation": "sum",
-                              "reduceTo": "sum"
+                              "spaceAggregation": "sum"
                             }
                           ],
                           "disabled": false,
                           "filter": {
-                            "expression": "service.name IN $job AND service.instance.id IN $instance AND device != 'lo'"
+                            "expression": "service.name IN $service.name AND service.instance.id = $service.instance.id AND device != 'lo'"
                           },
                           "groupBy": [
-                            {
-                              "name": "service.instance.id",
-                              "signal": "metrics",
-                              "fieldContext": "resource",
-                              "fieldDataType": "string"
-                            },
                             {
                               "name": "device",
                               "signal": "metrics",
@@ -1702,13 +2535,21 @@
                               "fieldDataType": "string"
                             }
                           ],
-                          "order": [],
+                          "order": [
+                            {
+                              "key": {
+                                "name": "sum(rate(node_network_receive_errs_total))"
+                              },
+                              "direction": "desc"
+                            }
+                          ],
                           "selectFields": [],
                           "functions": [],
-                          "legend": "{{service.instance.id}} {{device}} receive errors",
+                          "legend": "{{device}} receive errors",
                           "having": {
                             "expression": ""
-                          }
+                          },
+                          "limit": 50
                         }
                       },
                       {
@@ -1723,21 +2564,14 @@
                               "metricName": "node_network_transmit_errs_total",
                               "temporality": "cumulative",
                               "timeAggregation": "rate",
-                              "spaceAggregation": "sum",
-                              "reduceTo": "sum"
+                              "spaceAggregation": "sum"
                             }
                           ],
                           "disabled": false,
                           "filter": {
-                            "expression": "service.name IN $job AND service.instance.id IN $instance AND device != 'lo'"
+                            "expression": "service.name IN $service.name AND service.instance.id = $service.instance.id AND device != 'lo'"
                           },
                           "groupBy": [
-                            {
-                              "name": "service.instance.id",
-                              "signal": "metrics",
-                              "fieldContext": "resource",
-                              "fieldDataType": "string"
-                            },
                             {
                               "name": "device",
                               "signal": "metrics",
@@ -1745,13 +2579,21 @@
                               "fieldDataType": "string"
                             }
                           ],
-                          "order": [],
+                          "order": [
+                            {
+                              "key": {
+                                "name": "sum(rate(node_network_transmit_errs_total))"
+                              },
+                              "direction": "desc"
+                            }
+                          ],
                           "selectFields": [],
                           "functions": [],
-                          "legend": "{{service.instance.id}} {{device}} transmit errors",
+                          "legend": "{{device}} transmit errors",
                           "having": {
                             "expression": ""
-                          }
+                          },
+                          "limit": 50
                         }
                       },
                       {
@@ -1766,21 +2608,14 @@
                               "metricName": "node_network_receive_drop_total",
                               "temporality": "cumulative",
                               "timeAggregation": "rate",
-                              "spaceAggregation": "sum",
-                              "reduceTo": "sum"
+                              "spaceAggregation": "sum"
                             }
                           ],
                           "disabled": false,
                           "filter": {
-                            "expression": "service.name IN $job AND service.instance.id IN $instance AND device != 'lo'"
+                            "expression": "service.name IN $service.name AND service.instance.id = $service.instance.id AND device != 'lo'"
                           },
                           "groupBy": [
-                            {
-                              "name": "service.instance.id",
-                              "signal": "metrics",
-                              "fieldContext": "resource",
-                              "fieldDataType": "string"
-                            },
                             {
                               "name": "device",
                               "signal": "metrics",
@@ -1788,13 +2623,21 @@
                               "fieldDataType": "string"
                             }
                           ],
-                          "order": [],
+                          "order": [
+                            {
+                              "key": {
+                                "name": "sum(rate(node_network_receive_drop_total))"
+                              },
+                              "direction": "desc"
+                            }
+                          ],
                           "selectFields": [],
                           "functions": [],
-                          "legend": "{{service.instance.id}} {{device}} receive drops",
+                          "legend": "{{device}} receive drops",
                           "having": {
                             "expression": ""
-                          }
+                          },
+                          "limit": 50
                         }
                       },
                       {
@@ -1809,21 +2652,14 @@
                               "metricName": "node_network_transmit_drop_total",
                               "temporality": "cumulative",
                               "timeAggregation": "rate",
-                              "spaceAggregation": "sum",
-                              "reduceTo": "sum"
+                              "spaceAggregation": "sum"
                             }
                           ],
                           "disabled": false,
                           "filter": {
-                            "expression": "service.name IN $job AND service.instance.id IN $instance AND device != 'lo'"
+                            "expression": "service.name IN $service.name AND service.instance.id = $service.instance.id AND device != 'lo'"
                           },
                           "groupBy": [
-                            {
-                              "name": "service.instance.id",
-                              "signal": "metrics",
-                              "fieldContext": "resource",
-                              "fieldDataType": "string"
-                            },
                             {
                               "name": "device",
                               "signal": "metrics",
@@ -1831,13 +2667,21 @@
                               "fieldDataType": "string"
                             }
                           ],
-                          "order": [],
+                          "order": [
+                            {
+                              "key": {
+                                "name": "sum(rate(node_network_transmit_drop_total))"
+                              },
+                              "direction": "desc"
+                            }
+                          ],
                           "selectFields": [],
                           "functions": [],
-                          "legend": "{{service.instance.id}} {{device}} transmit drops",
+                          "legend": "{{device}} transmit drops",
                           "having": {
                             "expression": ""
-                          }
+                          },
+                          "limit": 50
                         }
                       }
                     ]
@@ -1854,113 +2698,256 @@
       {
         "kind": "Grid",
         "spec": {
+          "display": {
+            "title": "Overview",
+            "collapse": {
+              "open": true
+            }
+          },
           "items": [
             {
               "x": 0,
               "y": 0,
               "width": 3,
-              "height": 4,
+              "height": 3,
               "content": {
-                "$ref": "#/spec/panels/0a354c8b-86f2-4f16-9f85-0c38486592f0"
+                "$ref": "#/spec/panels/cb82a2f3-87bf-534e-98e3-7f26ca667dc2"
               }
             },
             {
               "x": 3,
               "y": 0,
               "width": 3,
-              "height": 4,
+              "height": 3,
               "content": {
-                "$ref": "#/spec/panels/20e9e43b-a741-4b28-94b7-fcaed650f5d7"
+                "$ref": "#/spec/panels/dd626d82-6157-5908-b3ee-e7b39618e5d6"
               }
             },
             {
               "x": 6,
               "y": 0,
               "width": 3,
-              "height": 4,
+              "height": 3,
               "content": {
-                "$ref": "#/spec/panels/3bf35ec3-31e9-41af-b6ae-10808d13990d"
+                "$ref": "#/spec/panels/ebc22309-16c5-58cc-b0f4-01b3b27eb1ae"
               }
             },
             {
               "x": 9,
               "y": 0,
               "width": 3,
-              "height": 4,
+              "height": 3,
               "content": {
-                "$ref": "#/spec/panels/4c16f8fd-7399-471a-801e-436680525da6"
+                "$ref": "#/spec/panels/266c8dbb-aa8b-5b03-a364-c564165082f9"
               }
             },
             {
               "x": 0,
-              "y": 4,
-              "width": 6,
-              "height": 5,
+              "y": 3,
+              "width": 3,
+              "height": 3,
               "content": {
-                "$ref": "#/spec/panels/5d776d5a-73f4-44c5-89a1-e95a0b3200e1"
+                "$ref": "#/spec/panels/c0c41700-b9c0-563d-8849-135a183c3109"
+              }
+            },
+            {
+              "x": 3,
+              "y": 3,
+              "width": 3,
+              "height": 3,
+              "content": {
+                "$ref": "#/spec/panels/d8bd1c77-b720-557a-8fba-fccc817a266e"
               }
             },
             {
               "x": 6,
-              "y": 4,
-              "width": 6,
-              "height": 5,
+              "y": 3,
+              "width": 3,
+              "height": 3,
               "content": {
-                "$ref": "#/spec/panels/6a997beb-6988-48f3-9e7c-721818583a16"
+                "$ref": "#/spec/panels/7b787bff-b4a2-5f2b-a454-481750ca1401"
+              }
+            },
+            {
+              "x": 9,
+              "y": 3,
+              "width": 3,
+              "height": 3,
+              "content": {
+                "$ref": "#/spec/panels/61395a10-05dc-58bb-9e42-122da78959f5"
+              }
+            }
+          ]
+        }
+      },
+      {
+        "kind": "Grid",
+        "spec": {
+          "display": {
+            "title": "CPU and Load",
+            "collapse": {
+              "open": true
+            }
+          },
+          "items": [
+            {
+              "x": 0,
+              "y": 0,
+              "width": 6,
+              "height": 8,
+              "content": {
+                "$ref": "#/spec/panels/2cc4b01b-e191-5490-bd20-193a92e4bc81"
+              }
+            },
+            {
+              "x": 6,
+              "y": 0,
+              "width": 6,
+              "height": 8,
+              "content": {
+                "$ref": "#/spec/panels/ae7cda9c-6143-561a-b693-609d25d7bc26"
+              }
+            }
+          ]
+        }
+      },
+      {
+        "kind": "Grid",
+        "spec": {
+          "display": {
+            "title": "Memory",
+            "collapse": {
+              "open": true
+            }
+          },
+          "items": [
+            {
+              "x": 0,
+              "y": 0,
+              "width": 6,
+              "height": 8,
+              "content": {
+                "$ref": "#/spec/panels/ada99732-8d59-5ace-94d1-666bdd7ae93b"
+              }
+            },
+            {
+              "x": 6,
+              "y": 0,
+              "width": 6,
+              "height": 8,
+              "content": {
+                "$ref": "#/spec/panels/bd59c911-64c6-5ce8-830c-f2f173c72ee6"
               }
             },
             {
               "x": 0,
-              "y": 9,
-              "width": 6,
-              "height": 5,
+              "y": 8,
+              "width": 12,
+              "height": 6,
               "content": {
-                "$ref": "#/spec/panels/7bb92147-a82d-4ef4-92ee-7c2f4ea0cc64"
+                "$ref": "#/spec/panels/364c3bdf-2591-5370-95e0-8f810a3edc2b"
+              }
+            }
+          ]
+        }
+      },
+      {
+        "kind": "Grid",
+        "spec": {
+          "display": {
+            "title": "Disk",
+            "collapse": {
+              "open": true
+            }
+          },
+          "items": [
+            {
+              "x": 0,
+              "y": 0,
+              "width": 6,
+              "height": 8,
+              "content": {
+                "$ref": "#/spec/panels/65ed0d31-62b3-5ebf-98a9-56a5291bbaa9"
               }
             },
             {
               "x": 6,
-              "y": 9,
+              "y": 0,
               "width": 6,
-              "height": 5,
+              "height": 8,
               "content": {
-                "$ref": "#/spec/panels/8ca397ec-d956-4a3d-97ce-f901bb7bafdd"
+                "$ref": "#/spec/panels/90e72448-6d2d-5cb6-a24a-69dfbf781b48"
               }
             },
             {
               "x": 0,
-              "y": 14,
-              "width": 6,
-              "height": 5,
+              "y": 8,
+              "width": 12,
+              "height": 8,
               "content": {
-                "$ref": "#/spec/panels/9df5691c-ca99-4454-bdce-c05a6ad68269"
+                "$ref": "#/spec/panels/e4ea2b82-3fb8-5440-b92e-07d1814f0abc"
               }
-            },
-            {
-              "x": 6,
-              "y": 14,
-              "width": 6,
-              "height": 5,
-              "content": {
-                "$ref": "#/spec/panels/aeb0c7df-a8f2-448f-a997-c60bcb9076be"
-              }
-            },
+            }
+          ]
+        }
+      },
+      {
+        "kind": "Grid",
+        "spec": {
+          "display": {
+            "title": "Filesystem",
+            "collapse": {
+              "open": true
+            }
+          },
+          "items": [
             {
               "x": 0,
-              "y": 19,
+              "y": 0,
               "width": 6,
-              "height": 5,
+              "height": 8,
               "content": {
-                "$ref": "#/spec/panels/be990862-75f4-49be-a5f7-0a6fd150da6c"
+                "$ref": "#/spec/panels/9d4e78f8-88b1-540c-92ae-6658dc9839d2"
               }
             },
             {
               "x": 6,
-              "y": 19,
+              "y": 0,
               "width": 6,
-              "height": 5,
+              "height": 8,
               "content": {
-                "$ref": "#/spec/panels/cfa3b429-14a1-473e-bd38-4e8adb328d12"
+                "$ref": "#/spec/panels/84f0468b-71fe-561a-8e17-5c90f3b880e4"
+              }
+            }
+          ]
+        }
+      },
+      {
+        "kind": "Grid",
+        "spec": {
+          "display": {
+            "title": "Network",
+            "collapse": {
+              "open": true
+            }
+          },
+          "items": [
+            {
+              "x": 0,
+              "y": 0,
+              "width": 6,
+              "height": 8,
+              "content": {
+                "$ref": "#/spec/panels/19cd1cb0-987a-5fca-8b55-fe07645538dc"
+              }
+            },
+            {
+              "x": 6,
+              "y": 0,
+              "width": 6,
+              "height": 8,
+              "content": {
+                "$ref": "#/spec/panels/a80397e0-9ca4-529e-9f63-6fcf9b199718"
               }
             }
           ]
