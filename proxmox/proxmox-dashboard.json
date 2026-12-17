@@ -1,0 +1,2314 @@
+{
+  "generateName": true,
+  "image": "",
+  "schemaVersion": "v6",
+  "tags": [
+    {
+      "key": "tag",
+      "value": "proxmox"
+    },
+    {
+      "key": "tag",
+      "value": "virtualization"
+    },
+    {
+      "key": "tag",
+      "value": "hypervisor"
+    },
+    {
+      "key": "tag",
+      "value": "opentelemetry"
+    }
+  ],
+  "spec": {
+    "display": {
+      "name": "Proxmox VE",
+      "description": "Node, guest (VM and container), and storage health from the Proxmox VE OpenTelemetry metric server."
+    },
+    "duration": "6h",
+    "refreshInterval": "1m",
+    "variables": [
+      {
+        "kind": "ListVariable",
+        "spec": {
+          "name": "cluster",
+          "display": {
+            "name": "Cluster",
+            "description": "Proxmox VE cluster name, or single-node for a node outside a cluster"
+          },
+          "allowMultiple": true,
+          "allowAllValue": true,
+          "sort": "alphabetical-asc",
+          "plugin": {
+            "kind": "signoz/DynamicVariable",
+            "spec": {
+              "name": "proxmox.cluster",
+              "signal": "metrics"
+            }
+          }
+        }
+      },
+      {
+        "kind": "ListVariable",
+        "spec": {
+          "name": "node",
+          "display": {
+            "name": "Node",
+            "description": "Proxmox VE node"
+          },
+          "allowMultiple": true,
+          "allowAllValue": true,
+          "sort": "alphabetical-asc",
+          "plugin": {
+            "kind": "signoz/DynamicVariable",
+            "spec": {
+              "name": "proxmox.node",
+              "signal": "metrics"
+            }
+          }
+        }
+      },
+      {
+        "kind": "ListVariable",
+        "spec": {
+          "name": "guest",
+          "display": {
+            "name": "Guest",
+            "description": "VM or container name (Guests section)"
+          },
+          "allowMultiple": true,
+          "allowAllValue": true,
+          "sort": "alphabetical-asc",
+          "plugin": {
+            "kind": "signoz/QueryVariable",
+            "spec": {
+              "queryValue": "SELECT DISTINCT JSONExtractString(labels, 'name') AS guest FROM signoz_metrics.distributed_time_series_v4_1day WHERE metric_name = 'proxmox_vm_cpu' AND guest != '' ORDER BY guest"
+            }
+          }
+        }
+      }
+    ],
+    "panels": {
+      "nodes": {
+        "kind": "Panel",
+        "spec": {
+          "display": {
+            "name": "Nodes",
+            "description": "Proxmox VE nodes that reported in the latest interval of the selected range"
+          },
+          "plugin": {
+            "kind": "signoz/NumberPanel",
+            "spec": {
+              "formatting": {
+                "unit": "",
+                "decimalPrecision": "0"
+              }
+            }
+          },
+          "queries": [
+            {
+              "kind": "scalar",
+              "spec": {
+                "name": "A",
+                "plugin": {
+                  "kind": "signoz/BuilderQuery",
+                  "spec": {
+                    "name": "A",
+                    "signal": "metrics",
+                    "aggregations": [
+                      {
+                        "metricName": "proxmox_node_uptime",
+                        "timeAggregation": "latest",
+                        "spaceAggregation": "count",
+                        "reduceTo": "last"
+                      }
+                    ],
+                    "filter": {
+                      "expression": "proxmox.cluster IN $cluster AND proxmox.node IN $node"
+                    },
+                    "limit": 100,
+                    "order": [
+                      {
+                        "key": {
+                          "name": "count(latest(proxmox_node_uptime))"
+                        },
+                        "direction": "desc"
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          ],
+          "links": []
+        }
+      },
+      "guests": {
+        "kind": "Panel",
+        "spec": {
+          "display": {
+            "name": "Guests",
+            "description": "VMs and containers that reported in the latest interval of the selected range"
+          },
+          "plugin": {
+            "kind": "signoz/NumberPanel",
+            "spec": {
+              "formatting": {
+                "unit": "",
+                "decimalPrecision": "0"
+              }
+            }
+          },
+          "queries": [
+            {
+              "kind": "scalar",
+              "spec": {
+                "name": "A",
+                "plugin": {
+                  "kind": "signoz/BuilderQuery",
+                  "spec": {
+                    "name": "A",
+                    "signal": "metrics",
+                    "aggregations": [
+                      {
+                        "metricName": "proxmox_vm_uptime",
+                        "timeAggregation": "latest",
+                        "spaceAggregation": "count",
+                        "reduceTo": "last"
+                      }
+                    ],
+                    "filter": {
+                      "expression": "proxmox.cluster IN $cluster AND proxmox.node IN $node"
+                    },
+                    "limit": 100,
+                    "order": [
+                      {
+                        "key": {
+                          "name": "count(latest(proxmox_vm_uptime))"
+                        },
+                        "direction": "desc"
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          ],
+          "links": []
+        }
+      },
+      "node-cpu-avg": {
+        "kind": "Panel",
+        "spec": {
+          "display": {
+            "name": "Node CPU usage",
+            "description": "Average CPU usage across the selected nodes"
+          },
+          "plugin": {
+            "kind": "signoz/NumberPanel",
+            "spec": {
+              "formatting": {
+                "unit": "percentunit",
+                "decimalPrecision": "1"
+              },
+              "thresholds": [
+                {
+                  "value": 0.9,
+                  "operator": "above_or_equal",
+                  "color": "#F1575F",
+                  "format": "text"
+                },
+                {
+                  "value": 0.8,
+                  "operator": "above_or_equal",
+                  "color": "#FFCD56",
+                  "format": "text"
+                }
+              ]
+            }
+          },
+          "queries": [
+            {
+              "kind": "scalar",
+              "spec": {
+                "name": "A",
+                "plugin": {
+                  "kind": "signoz/BuilderQuery",
+                  "spec": {
+                    "name": "A",
+                    "signal": "metrics",
+                    "aggregations": [
+                      {
+                        "metricName": "proxmox_node_cpustat_cpu",
+                        "timeAggregation": "avg",
+                        "spaceAggregation": "avg",
+                        "reduceTo": "last"
+                      }
+                    ],
+                    "filter": {
+                      "expression": "proxmox.cluster IN $cluster AND proxmox.node IN $node"
+                    },
+                    "limit": 100,
+                    "order": [
+                      {
+                        "key": {
+                          "name": "avg(avg(proxmox_node_cpustat_cpu))"
+                        },
+                        "direction": "desc"
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          ],
+          "links": []
+        }
+      },
+      "node-mem-avg": {
+        "kind": "Panel",
+        "spec": {
+          "display": {
+            "name": "Node memory used",
+            "description": "Used memory as a share of total memory across the selected nodes"
+          },
+          "plugin": {
+            "kind": "signoz/NumberPanel",
+            "spec": {
+              "formatting": {
+                "unit": "percentunit",
+                "decimalPrecision": "1"
+              },
+              "thresholds": [
+                {
+                  "value": 0.9,
+                  "operator": "above_or_equal",
+                  "color": "#F1575F",
+                  "format": "text"
+                },
+                {
+                  "value": 0.8,
+                  "operator": "above_or_equal",
+                  "color": "#FFCD56",
+                  "format": "text"
+                }
+              ]
+            }
+          },
+          "queries": [
+            {
+              "kind": "scalar",
+              "spec": {
+                "name": "node_mem_used",
+                "plugin": {
+                  "kind": "signoz/CompositeQuery",
+                  "spec": {
+                    "queries": [
+                      {
+                        "type": "builder_query",
+                        "spec": {
+                          "name": "A",
+                          "signal": "metrics",
+                          "aggregations": [
+                            {
+                              "metricName": "proxmox_node_memory_memused",
+                              "timeAggregation": "avg",
+                              "spaceAggregation": "sum",
+                              "reduceTo": "last"
+                            }
+                          ],
+                          "filter": {
+                            "expression": "proxmox.cluster IN $cluster AND proxmox.node IN $node"
+                          },
+                          "disabled": true
+                        }
+                      },
+                      {
+                        "type": "builder_query",
+                        "spec": {
+                          "name": "B",
+                          "signal": "metrics",
+                          "aggregations": [
+                            {
+                              "metricName": "proxmox_node_memory_memtotal",
+                              "timeAggregation": "avg",
+                              "spaceAggregation": "sum",
+                              "reduceTo": "last"
+                            }
+                          ],
+                          "filter": {
+                            "expression": "proxmox.cluster IN $cluster AND proxmox.node IN $node"
+                          },
+                          "disabled": true
+                        }
+                      },
+                      {
+                        "type": "builder_formula",
+                        "spec": {
+                          "name": "F1",
+                          "expression": "A / B",
+                          "disabled": false,
+                          "limit": 100,
+                          "order": [
+                            {
+                              "key": {
+                                "name": "__result"
+                              },
+                              "direction": "desc"
+                            }
+                          ]
+                        }
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          ],
+          "links": []
+        }
+      },
+      "storage-max": {
+        "kind": "Panel",
+        "spec": {
+          "display": {
+            "name": "Fullest storage",
+            "description": "Highest used share of any storage on the selected nodes"
+          },
+          "plugin": {
+            "kind": "signoz/NumberPanel",
+            "spec": {
+              "formatting": {
+                "unit": "percentunit",
+                "decimalPrecision": "1"
+              },
+              "thresholds": [
+                {
+                  "value": 0.9,
+                  "operator": "above_or_equal",
+                  "color": "#F1575F",
+                  "format": "text"
+                },
+                {
+                  "value": 0.8,
+                  "operator": "above_or_equal",
+                  "color": "#FFCD56",
+                  "format": "text"
+                }
+              ]
+            }
+          },
+          "queries": [
+            {
+              "kind": "scalar",
+              "spec": {
+                "name": "storage_max",
+                "plugin": {
+                  "kind": "signoz/CompositeQuery",
+                  "spec": {
+                    "queries": [
+                      {
+                        "type": "builder_query",
+                        "spec": {
+                          "name": "A",
+                          "signal": "metrics",
+                          "aggregations": [
+                            {
+                              "metricName": "proxmox_storage_used",
+                              "timeAggregation": "avg",
+                              "spaceAggregation": "max",
+                              "reduceTo": "last"
+                            }
+                          ],
+                          "filter": {
+                            "expression": "proxmox.cluster IN $cluster AND proxmox.node IN $node"
+                          },
+                          "groupBy": [
+                            {
+                              "name": "proxmox.cluster"
+                            },
+                            {
+                              "name": "proxmox.node"
+                            },
+                            {
+                              "name": "storage"
+                            }
+                          ],
+                          "disabled": true
+                        }
+                      },
+                      {
+                        "type": "builder_query",
+                        "spec": {
+                          "name": "B",
+                          "signal": "metrics",
+                          "aggregations": [
+                            {
+                              "metricName": "proxmox_storage_total",
+                              "timeAggregation": "avg",
+                              "spaceAggregation": "max",
+                              "reduceTo": "last"
+                            }
+                          ],
+                          "filter": {
+                            "expression": "proxmox.cluster IN $cluster AND proxmox.node IN $node"
+                          },
+                          "groupBy": [
+                            {
+                              "name": "proxmox.cluster"
+                            },
+                            {
+                              "name": "proxmox.node"
+                            },
+                            {
+                              "name": "storage"
+                            }
+                          ],
+                          "disabled": true
+                        }
+                      },
+                      {
+                        "type": "builder_formula",
+                        "spec": {
+                          "name": "F1",
+                          "expression": "A / B",
+                          "disabled": false,
+                          "limit": 1,
+                          "order": [
+                            {
+                              "key": {
+                                "name": "__result"
+                              },
+                              "direction": "desc"
+                            }
+                          ]
+                        }
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          ],
+          "links": []
+        }
+      },
+      "node-cpu": {
+        "kind": "Panel",
+        "spec": {
+          "display": {
+            "name": "CPU usage by node",
+            "description": "Share of each node's CPU capacity in use"
+          },
+          "plugin": {
+            "kind": "signoz/TimeSeriesPanel",
+            "spec": {
+              "legend": {
+                "position": "bottom"
+              },
+              "formatting": {
+                "unit": "percentunit"
+              },
+              "axes": {
+                "softMin": 0,
+                "softMax": 1
+              }
+            }
+          },
+          "queries": [
+            {
+              "kind": "time_series",
+              "spec": {
+                "name": "A",
+                "plugin": {
+                  "kind": "signoz/BuilderQuery",
+                  "spec": {
+                    "name": "A",
+                    "signal": "metrics",
+                    "aggregations": [
+                      {
+                        "metricName": "proxmox_node_cpustat_cpu",
+                        "timeAggregation": "avg",
+                        "spaceAggregation": "avg"
+                      }
+                    ],
+                    "filter": {
+                      "expression": "proxmox.cluster IN $cluster AND proxmox.node IN $node"
+                    },
+                    "groupBy": [
+                      {
+                        "name": "proxmox.cluster"
+                      },
+                      {
+                        "name": "proxmox.node"
+                      }
+                    ],
+                    "legend": "{{proxmox.node}} ({{proxmox.cluster}})",
+                    "limit": 100,
+                    "order": [
+                      {
+                        "key": {
+                          "name": "avg(avg(proxmox_node_cpustat_cpu))"
+                        },
+                        "direction": "desc"
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          ],
+          "links": []
+        }
+      },
+      "node-load": {
+        "kind": "Panel",
+        "spec": {
+          "display": {
+            "name": "Load average by node",
+            "description": "1, 5, and 15 minute load averages"
+          },
+          "plugin": {
+            "kind": "signoz/TimeSeriesPanel",
+            "spec": {
+              "legend": {
+                "position": "bottom"
+              },
+              "formatting": {
+                "unit": ""
+              }
+            }
+          },
+          "queries": [
+            {
+              "kind": "time_series",
+              "spec": {
+                "name": "node_load",
+                "plugin": {
+                  "kind": "signoz/CompositeQuery",
+                  "spec": {
+                    "queries": [
+                      {
+                        "type": "builder_query",
+                        "spec": {
+                          "name": "A",
+                          "signal": "metrics",
+                          "aggregations": [
+                            {
+                              "metricName": "proxmox_node_cpustat_avg1",
+                              "timeAggregation": "avg",
+                              "spaceAggregation": "avg"
+                            }
+                          ],
+                          "filter": {
+                            "expression": "proxmox.cluster IN $cluster AND proxmox.node IN $node"
+                          },
+                          "groupBy": [
+                            {
+                              "name": "proxmox.cluster"
+                            },
+                            {
+                              "name": "proxmox.node"
+                            }
+                          ],
+                          "legend": "{{proxmox.node}} ({{proxmox.cluster}}) 1m",
+                          "limit": 100,
+                          "order": [
+                            {
+                              "key": {
+                                "name": "avg(avg(proxmox_node_cpustat_avg1))"
+                              },
+                              "direction": "desc"
+                            }
+                          ]
+                        }
+                      },
+                      {
+                        "type": "builder_query",
+                        "spec": {
+                          "name": "B",
+                          "signal": "metrics",
+                          "aggregations": [
+                            {
+                              "metricName": "proxmox_node_cpustat_avg5",
+                              "timeAggregation": "avg",
+                              "spaceAggregation": "avg"
+                            }
+                          ],
+                          "filter": {
+                            "expression": "proxmox.cluster IN $cluster AND proxmox.node IN $node"
+                          },
+                          "groupBy": [
+                            {
+                              "name": "proxmox.cluster"
+                            },
+                            {
+                              "name": "proxmox.node"
+                            }
+                          ],
+                          "legend": "{{proxmox.node}} ({{proxmox.cluster}}) 5m",
+                          "limit": 100,
+                          "order": [
+                            {
+                              "key": {
+                                "name": "avg(avg(proxmox_node_cpustat_avg5))"
+                              },
+                              "direction": "desc"
+                            }
+                          ]
+                        }
+                      },
+                      {
+                        "type": "builder_query",
+                        "spec": {
+                          "name": "C",
+                          "signal": "metrics",
+                          "aggregations": [
+                            {
+                              "metricName": "proxmox_node_cpustat_avg15",
+                              "timeAggregation": "avg",
+                              "spaceAggregation": "avg"
+                            }
+                          ],
+                          "filter": {
+                            "expression": "proxmox.cluster IN $cluster AND proxmox.node IN $node"
+                          },
+                          "groupBy": [
+                            {
+                              "name": "proxmox.cluster"
+                            },
+                            {
+                              "name": "proxmox.node"
+                            }
+                          ],
+                          "legend": "{{proxmox.node}} ({{proxmox.cluster}}) 15m",
+                          "limit": 100,
+                          "order": [
+                            {
+                              "key": {
+                                "name": "avg(avg(proxmox_node_cpustat_avg15))"
+                              },
+                              "direction": "desc"
+                            }
+                          ]
+                        }
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          ],
+          "links": []
+        }
+      },
+      "node-mem": {
+        "kind": "Panel",
+        "spec": {
+          "display": {
+            "name": "Memory used by node",
+            "description": "Used memory as a share of each node's total memory"
+          },
+          "plugin": {
+            "kind": "signoz/TimeSeriesPanel",
+            "spec": {
+              "legend": {
+                "position": "bottom"
+              },
+              "formatting": {
+                "unit": "percentunit"
+              },
+              "axes": {
+                "softMin": 0,
+                "softMax": 1
+              }
+            }
+          },
+          "queries": [
+            {
+              "kind": "time_series",
+              "spec": {
+                "name": "node_mem",
+                "plugin": {
+                  "kind": "signoz/CompositeQuery",
+                  "spec": {
+                    "queries": [
+                      {
+                        "type": "builder_query",
+                        "spec": {
+                          "name": "A",
+                          "signal": "metrics",
+                          "aggregations": [
+                            {
+                              "metricName": "proxmox_node_memory_memused",
+                              "timeAggregation": "avg",
+                              "spaceAggregation": "avg"
+                            }
+                          ],
+                          "filter": {
+                            "expression": "proxmox.cluster IN $cluster AND proxmox.node IN $node"
+                          },
+                          "groupBy": [
+                            {
+                              "name": "proxmox.cluster"
+                            },
+                            {
+                              "name": "proxmox.node"
+                            }
+                          ],
+                          "disabled": true
+                        }
+                      },
+                      {
+                        "type": "builder_query",
+                        "spec": {
+                          "name": "B",
+                          "signal": "metrics",
+                          "aggregations": [
+                            {
+                              "metricName": "proxmox_node_memory_memtotal",
+                              "timeAggregation": "avg",
+                              "spaceAggregation": "avg"
+                            }
+                          ],
+                          "filter": {
+                            "expression": "proxmox.cluster IN $cluster AND proxmox.node IN $node"
+                          },
+                          "groupBy": [
+                            {
+                              "name": "proxmox.cluster"
+                            },
+                            {
+                              "name": "proxmox.node"
+                            }
+                          ],
+                          "disabled": true
+                        }
+                      },
+                      {
+                        "type": "builder_formula",
+                        "spec": {
+                          "name": "F1",
+                          "expression": "A / B",
+                          "disabled": false,
+                          "limit": 100,
+                          "order": [
+                            {
+                              "key": {
+                                "name": "__result"
+                              },
+                              "direction": "desc"
+                            }
+                          ],
+                          "legend": "{{proxmox.node}} ({{proxmox.cluster}})"
+                        }
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          ],
+          "links": []
+        }
+      },
+      "node-swap": {
+        "kind": "Panel",
+        "spec": {
+          "display": {
+            "name": "Swap used by node",
+            "description": "Swap space in use on each node"
+          },
+          "plugin": {
+            "kind": "signoz/TimeSeriesPanel",
+            "spec": {
+              "legend": {
+                "position": "bottom"
+              },
+              "formatting": {
+                "unit": "bytes"
+              }
+            }
+          },
+          "queries": [
+            {
+              "kind": "time_series",
+              "spec": {
+                "name": "A",
+                "plugin": {
+                  "kind": "signoz/BuilderQuery",
+                  "spec": {
+                    "name": "A",
+                    "signal": "metrics",
+                    "aggregations": [
+                      {
+                        "metricName": "proxmox_node_memory_swapused",
+                        "timeAggregation": "avg",
+                        "spaceAggregation": "avg"
+                      }
+                    ],
+                    "filter": {
+                      "expression": "proxmox.cluster IN $cluster AND proxmox.node IN $node"
+                    },
+                    "groupBy": [
+                      {
+                        "name": "proxmox.cluster"
+                      },
+                      {
+                        "name": "proxmox.node"
+                      }
+                    ],
+                    "legend": "{{proxmox.node}} ({{proxmox.cluster}})",
+                    "limit": 100,
+                    "order": [
+                      {
+                        "key": {
+                          "name": "avg(avg(proxmox_node_memory_swapused))"
+                        },
+                        "direction": "desc"
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          ],
+          "links": []
+        }
+      },
+      "node-net": {
+        "kind": "Panel",
+        "spec": {
+          "display": {
+            "name": "Network traffic by host interface",
+            "description": "Bytes per second received and sent on each node's physical, bridge, and VPN interfaces. Guest interfaces (tap, veth, fw) are left out; see Network traffic by guest."
+          },
+          "plugin": {
+            "kind": "signoz/TimeSeriesPanel",
+            "spec": {
+              "legend": {
+                "position": "bottom"
+              },
+              "formatting": {
+                "unit": "binBps"
+              }
+            }
+          },
+          "queries": [
+            {
+              "kind": "time_series",
+              "spec": {
+                "name": "node_net",
+                "plugin": {
+                  "kind": "signoz/CompositeQuery",
+                  "spec": {
+                    "queries": [
+                      {
+                        "type": "builder_query",
+                        "spec": {
+                          "name": "A",
+                          "signal": "metrics",
+                          "aggregations": [
+                            {
+                              "metricName": "proxmox_node_network_receive_total",
+                              "timeAggregation": "rate",
+                              "spaceAggregation": "sum"
+                            }
+                          ],
+                          "filter": {
+                            "expression": "proxmox.cluster IN $cluster AND proxmox.node IN $node AND device EXISTS AND device NOT LIKE 'tap%' AND device NOT LIKE 'veth%' AND device NOT LIKE 'fw%' AND device != 'lo'"
+                          },
+                          "groupBy": [
+                            {
+                              "name": "proxmox.node"
+                            },
+                            {
+                              "name": "device"
+                            }
+                          ],
+                          "legend": "{{proxmox.node}} {{device}} in",
+                          "limit": 100,
+                          "order": [
+                            {
+                              "key": {
+                                "name": "sum(rate(proxmox_node_network_receive_total))"
+                              },
+                              "direction": "desc"
+                            }
+                          ]
+                        }
+                      },
+                      {
+                        "type": "builder_query",
+                        "spec": {
+                          "name": "B",
+                          "signal": "metrics",
+                          "aggregations": [
+                            {
+                              "metricName": "proxmox_node_network_transmit_total",
+                              "timeAggregation": "rate",
+                              "spaceAggregation": "sum"
+                            }
+                          ],
+                          "filter": {
+                            "expression": "proxmox.cluster IN $cluster AND proxmox.node IN $node AND device EXISTS AND device NOT LIKE 'tap%' AND device NOT LIKE 'veth%' AND device NOT LIKE 'fw%' AND device != 'lo'"
+                          },
+                          "groupBy": [
+                            {
+                              "name": "proxmox.node"
+                            },
+                            {
+                              "name": "device"
+                            }
+                          ],
+                          "legend": "{{proxmox.node}} {{device}} out",
+                          "limit": 100,
+                          "order": [
+                            {
+                              "key": {
+                                "name": "sum(rate(proxmox_node_network_transmit_total))"
+                              },
+                              "direction": "desc"
+                            }
+                          ]
+                        }
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          ],
+          "links": []
+        }
+      },
+      "node-rootfs": {
+        "kind": "Panel",
+        "spec": {
+          "display": {
+            "name": "Root file system used",
+            "description": "Used share of each node's root file system"
+          },
+          "plugin": {
+            "kind": "signoz/TimeSeriesPanel",
+            "spec": {
+              "legend": {
+                "position": "bottom"
+              },
+              "formatting": {
+                "unit": "percent"
+              },
+              "axes": {
+                "softMin": 0,
+                "softMax": 100
+              }
+            }
+          },
+          "queries": [
+            {
+              "kind": "time_series",
+              "spec": {
+                "name": "A",
+                "plugin": {
+                  "kind": "signoz/BuilderQuery",
+                  "spec": {
+                    "name": "A",
+                    "signal": "metrics",
+                    "aggregations": [
+                      {
+                        "metricName": "proxmox_node_blockstat_per",
+                        "timeAggregation": "avg",
+                        "spaceAggregation": "max"
+                      }
+                    ],
+                    "filter": {
+                      "expression": "proxmox.cluster IN $cluster AND proxmox.node IN $node"
+                    },
+                    "groupBy": [
+                      {
+                        "name": "proxmox.cluster"
+                      },
+                      {
+                        "name": "proxmox.node"
+                      }
+                    ],
+                    "legend": "{{proxmox.node}} ({{proxmox.cluster}})",
+                    "limit": 100,
+                    "order": [
+                      {
+                        "key": {
+                          "name": "max(avg(proxmox_node_blockstat_per))"
+                        },
+                        "direction": "desc"
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          ],
+          "links": []
+        }
+      },
+      "guest-table": {
+        "kind": "Panel",
+        "spec": {
+          "display": {
+            "name": "Guest summary",
+            "description": "Latest CPU, memory, and uptime of each VM and container"
+          },
+          "plugin": {
+            "kind": "signoz/TablePanel",
+            "spec": {
+              "formatting": {
+                "columnUnits": {
+                  "A": "percentunit",
+                  "B": "bytes",
+                  "C": "bytes",
+                  "D": "s"
+                },
+                "decimalPrecision": "1"
+              }
+            }
+          },
+          "queries": [
+            {
+              "kind": "scalar",
+              "spec": {
+                "name": "guest_table",
+                "plugin": {
+                  "kind": "signoz/CompositeQuery",
+                  "spec": {
+                    "queries": [
+                      {
+                        "type": "builder_query",
+                        "spec": {
+                          "name": "A",
+                          "signal": "metrics",
+                          "aggregations": [
+                            {
+                              "metricName": "proxmox_vm_cpu",
+                              "timeAggregation": "latest",
+                              "spaceAggregation": "max",
+                              "reduceTo": "last"
+                            }
+                          ],
+                          "filter": {
+                            "expression": "proxmox.cluster IN $cluster AND proxmox.node IN $node AND name IN $guest"
+                          },
+                          "groupBy": [
+                            {
+                              "name": "name"
+                            },
+                            {
+                              "name": "type"
+                            },
+                            {
+                              "name": "vmid"
+                            },
+                            {
+                              "name": "proxmox.node"
+                            },
+                            {
+                              "name": "proxmox.cluster"
+                            }
+                          ],
+                          "legend": "CPU",
+                          "limit": 500,
+                          "order": [
+                            {
+                              "key": {
+                                "name": "name"
+                              },
+                              "direction": "asc"
+                            },
+                            {
+                              "key": {
+                                "name": "vmid"
+                              },
+                              "direction": "asc"
+                            }
+                          ]
+                        }
+                      },
+                      {
+                        "type": "builder_query",
+                        "spec": {
+                          "name": "B",
+                          "signal": "metrics",
+                          "aggregations": [
+                            {
+                              "metricName": "proxmox_vm_mem",
+                              "timeAggregation": "latest",
+                              "spaceAggregation": "max",
+                              "reduceTo": "last"
+                            }
+                          ],
+                          "filter": {
+                            "expression": "proxmox.cluster IN $cluster AND proxmox.node IN $node AND name IN $guest"
+                          },
+                          "groupBy": [
+                            {
+                              "name": "name"
+                            },
+                            {
+                              "name": "type"
+                            },
+                            {
+                              "name": "vmid"
+                            },
+                            {
+                              "name": "proxmox.node"
+                            },
+                            {
+                              "name": "proxmox.cluster"
+                            }
+                          ],
+                          "legend": "Memory used",
+                          "limit": 500,
+                          "order": [
+                            {
+                              "key": {
+                                "name": "name"
+                              },
+                              "direction": "asc"
+                            },
+                            {
+                              "key": {
+                                "name": "vmid"
+                              },
+                              "direction": "asc"
+                            }
+                          ]
+                        }
+                      },
+                      {
+                        "type": "builder_query",
+                        "spec": {
+                          "name": "C",
+                          "signal": "metrics",
+                          "aggregations": [
+                            {
+                              "metricName": "proxmox_vm_maxmem",
+                              "timeAggregation": "latest",
+                              "spaceAggregation": "max",
+                              "reduceTo": "last"
+                            }
+                          ],
+                          "filter": {
+                            "expression": "proxmox.cluster IN $cluster AND proxmox.node IN $node AND name IN $guest"
+                          },
+                          "groupBy": [
+                            {
+                              "name": "name"
+                            },
+                            {
+                              "name": "type"
+                            },
+                            {
+                              "name": "vmid"
+                            },
+                            {
+                              "name": "proxmox.node"
+                            },
+                            {
+                              "name": "proxmox.cluster"
+                            }
+                          ],
+                          "legend": "Memory max",
+                          "limit": 500,
+                          "order": [
+                            {
+                              "key": {
+                                "name": "name"
+                              },
+                              "direction": "asc"
+                            },
+                            {
+                              "key": {
+                                "name": "vmid"
+                              },
+                              "direction": "asc"
+                            }
+                          ]
+                        }
+                      },
+                      {
+                        "type": "builder_query",
+                        "spec": {
+                          "name": "D",
+                          "signal": "metrics",
+                          "aggregations": [
+                            {
+                              "metricName": "proxmox_vm_uptime",
+                              "timeAggregation": "latest",
+                              "spaceAggregation": "max",
+                              "reduceTo": "last"
+                            }
+                          ],
+                          "filter": {
+                            "expression": "proxmox.cluster IN $cluster AND proxmox.node IN $node AND name IN $guest"
+                          },
+                          "groupBy": [
+                            {
+                              "name": "name"
+                            },
+                            {
+                              "name": "type"
+                            },
+                            {
+                              "name": "vmid"
+                            },
+                            {
+                              "name": "proxmox.node"
+                            },
+                            {
+                              "name": "proxmox.cluster"
+                            }
+                          ],
+                          "legend": "Uptime",
+                          "limit": 500,
+                          "order": [
+                            {
+                              "key": {
+                                "name": "name"
+                              },
+                              "direction": "asc"
+                            },
+                            {
+                              "key": {
+                                "name": "vmid"
+                              },
+                              "direction": "asc"
+                            }
+                          ]
+                        }
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          ],
+          "links": []
+        }
+      },
+      "guest-cpu": {
+        "kind": "Panel",
+        "spec": {
+          "display": {
+            "name": "CPU usage by guest",
+            "description": "Share of each guest's allocated vCPUs in use"
+          },
+          "plugin": {
+            "kind": "signoz/TimeSeriesPanel",
+            "spec": {
+              "legend": {
+                "position": "bottom"
+              },
+              "formatting": {
+                "unit": "percentunit"
+              }
+            }
+          },
+          "queries": [
+            {
+              "kind": "time_series",
+              "spec": {
+                "name": "A",
+                "plugin": {
+                  "kind": "signoz/BuilderQuery",
+                  "spec": {
+                    "name": "A",
+                    "signal": "metrics",
+                    "aggregations": [
+                      {
+                        "metricName": "proxmox_vm_cpu",
+                        "timeAggregation": "avg",
+                        "spaceAggregation": "max"
+                      }
+                    ],
+                    "filter": {
+                      "expression": "proxmox.cluster IN $cluster AND proxmox.node IN $node AND name IN $guest"
+                    },
+                    "groupBy": [
+                      {
+                        "name": "proxmox.cluster"
+                      },
+                      {
+                        "name": "vmid"
+                      },
+                      {
+                        "name": "name"
+                      }
+                    ],
+                    "legend": "{{name}} ({{vmid}})",
+                    "limit": 100,
+                    "order": [
+                      {
+                        "key": {
+                          "name": "max(avg(proxmox_vm_cpu))"
+                        },
+                        "direction": "desc"
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          ],
+          "links": []
+        }
+      },
+      "guest-mem": {
+        "kind": "Panel",
+        "spec": {
+          "display": {
+            "name": "Memory used by guest",
+            "description": "Memory in use by each VM and container"
+          },
+          "plugin": {
+            "kind": "signoz/TimeSeriesPanel",
+            "spec": {
+              "legend": {
+                "position": "bottom"
+              },
+              "formatting": {
+                "unit": "bytes"
+              }
+            }
+          },
+          "queries": [
+            {
+              "kind": "time_series",
+              "spec": {
+                "name": "A",
+                "plugin": {
+                  "kind": "signoz/BuilderQuery",
+                  "spec": {
+                    "name": "A",
+                    "signal": "metrics",
+                    "aggregations": [
+                      {
+                        "metricName": "proxmox_vm_mem",
+                        "timeAggregation": "avg",
+                        "spaceAggregation": "max"
+                      }
+                    ],
+                    "filter": {
+                      "expression": "proxmox.cluster IN $cluster AND proxmox.node IN $node AND name IN $guest"
+                    },
+                    "groupBy": [
+                      {
+                        "name": "proxmox.cluster"
+                      },
+                      {
+                        "name": "vmid"
+                      },
+                      {
+                        "name": "name"
+                      }
+                    ],
+                    "legend": "{{name}} ({{vmid}})",
+                    "limit": 100,
+                    "order": [
+                      {
+                        "key": {
+                          "name": "max(avg(proxmox_vm_mem))"
+                        },
+                        "direction": "desc"
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          ],
+          "links": []
+        }
+      },
+      "guest-disk": {
+        "kind": "Panel",
+        "spec": {
+          "display": {
+            "name": "Disk I/O by guest",
+            "description": "Bytes per second read from and written to each guest's disks"
+          },
+          "plugin": {
+            "kind": "signoz/TimeSeriesPanel",
+            "spec": {
+              "legend": {
+                "position": "bottom"
+              },
+              "formatting": {
+                "unit": "binBps"
+              }
+            }
+          },
+          "queries": [
+            {
+              "kind": "time_series",
+              "spec": {
+                "name": "guest_disk",
+                "plugin": {
+                  "kind": "signoz/CompositeQuery",
+                  "spec": {
+                    "queries": [
+                      {
+                        "type": "builder_query",
+                        "spec": {
+                          "name": "A",
+                          "signal": "metrics",
+                          "aggregations": [
+                            {
+                              "metricName": "proxmox_vm_diskread_total",
+                              "timeAggregation": "rate",
+                              "spaceAggregation": "sum"
+                            }
+                          ],
+                          "filter": {
+                            "expression": "proxmox.cluster IN $cluster AND proxmox.node IN $node AND name IN $guest"
+                          },
+                          "groupBy": [
+                            {
+                              "name": "proxmox.cluster"
+                            },
+                            {
+                              "name": "vmid"
+                            },
+                            {
+                              "name": "name"
+                            }
+                          ],
+                          "legend": "{{name}} ({{vmid}}) read",
+                          "limit": 100,
+                          "order": [
+                            {
+                              "key": {
+                                "name": "sum(rate(proxmox_vm_diskread_total))"
+                              },
+                              "direction": "desc"
+                            }
+                          ]
+                        }
+                      },
+                      {
+                        "type": "builder_query",
+                        "spec": {
+                          "name": "B",
+                          "signal": "metrics",
+                          "aggregations": [
+                            {
+                              "metricName": "proxmox_vm_diskwrite_total",
+                              "timeAggregation": "rate",
+                              "spaceAggregation": "sum"
+                            }
+                          ],
+                          "filter": {
+                            "expression": "proxmox.cluster IN $cluster AND proxmox.node IN $node AND name IN $guest"
+                          },
+                          "groupBy": [
+                            {
+                              "name": "proxmox.cluster"
+                            },
+                            {
+                              "name": "vmid"
+                            },
+                            {
+                              "name": "name"
+                            }
+                          ],
+                          "legend": "{{name}} ({{vmid}}) write",
+                          "limit": 100,
+                          "order": [
+                            {
+                              "key": {
+                                "name": "sum(rate(proxmox_vm_diskwrite_total))"
+                              },
+                              "direction": "desc"
+                            }
+                          ]
+                        }
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          ],
+          "links": []
+        }
+      },
+      "guest-net": {
+        "kind": "Panel",
+        "spec": {
+          "display": {
+            "name": "Network traffic by guest",
+            "description": "Bytes per second received and sent by each guest"
+          },
+          "plugin": {
+            "kind": "signoz/TimeSeriesPanel",
+            "spec": {
+              "legend": {
+                "position": "bottom"
+              },
+              "formatting": {
+                "unit": "binBps"
+              }
+            }
+          },
+          "queries": [
+            {
+              "kind": "time_series",
+              "spec": {
+                "name": "guest_net",
+                "plugin": {
+                  "kind": "signoz/CompositeQuery",
+                  "spec": {
+                    "queries": [
+                      {
+                        "type": "builder_query",
+                        "spec": {
+                          "name": "A",
+                          "signal": "metrics",
+                          "aggregations": [
+                            {
+                              "metricName": "proxmox_vm_netin_total",
+                              "timeAggregation": "rate",
+                              "spaceAggregation": "sum"
+                            }
+                          ],
+                          "filter": {
+                            "expression": "proxmox.cluster IN $cluster AND proxmox.node IN $node AND name IN $guest"
+                          },
+                          "groupBy": [
+                            {
+                              "name": "proxmox.cluster"
+                            },
+                            {
+                              "name": "vmid"
+                            },
+                            {
+                              "name": "name"
+                            }
+                          ],
+                          "legend": "{{name}} ({{vmid}}) in",
+                          "limit": 100,
+                          "order": [
+                            {
+                              "key": {
+                                "name": "sum(rate(proxmox_vm_netin_total))"
+                              },
+                              "direction": "desc"
+                            }
+                          ]
+                        }
+                      },
+                      {
+                        "type": "builder_query",
+                        "spec": {
+                          "name": "B",
+                          "signal": "metrics",
+                          "aggregations": [
+                            {
+                              "metricName": "proxmox_vm_netout_total",
+                              "timeAggregation": "rate",
+                              "spaceAggregation": "sum"
+                            }
+                          ],
+                          "filter": {
+                            "expression": "proxmox.cluster IN $cluster AND proxmox.node IN $node AND name IN $guest"
+                          },
+                          "groupBy": [
+                            {
+                              "name": "proxmox.cluster"
+                            },
+                            {
+                              "name": "vmid"
+                            },
+                            {
+                              "name": "name"
+                            }
+                          ],
+                          "legend": "{{name}} ({{vmid}}) out",
+                          "limit": 100,
+                          "order": [
+                            {
+                              "key": {
+                                "name": "sum(rate(proxmox_vm_netout_total))"
+                              },
+                              "direction": "desc"
+                            }
+                          ]
+                        }
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          ],
+          "links": []
+        }
+      },
+      "guest-pressure-cpu": {
+        "kind": "Panel",
+        "spec": {
+          "display": {
+            "name": "CPU pressure by guest",
+            "description": "Share of time some tasks in the guest waited for CPU"
+          },
+          "plugin": {
+            "kind": "signoz/TimeSeriesPanel",
+            "spec": {
+              "legend": {
+                "position": "bottom"
+              },
+              "formatting": {
+                "unit": "percent"
+              }
+            }
+          },
+          "queries": [
+            {
+              "kind": "time_series",
+              "spec": {
+                "name": "A",
+                "plugin": {
+                  "kind": "signoz/BuilderQuery",
+                  "spec": {
+                    "name": "A",
+                    "signal": "metrics",
+                    "aggregations": [
+                      {
+                        "metricName": "proxmox_vm_pressurecpusome",
+                        "timeAggregation": "avg",
+                        "spaceAggregation": "max"
+                      }
+                    ],
+                    "filter": {
+                      "expression": "proxmox.cluster IN $cluster AND proxmox.node IN $node AND name IN $guest"
+                    },
+                    "groupBy": [
+                      {
+                        "name": "proxmox.cluster"
+                      },
+                      {
+                        "name": "vmid"
+                      },
+                      {
+                        "name": "name"
+                      }
+                    ],
+                    "legend": "{{name}} ({{vmid}})",
+                    "limit": 100,
+                    "order": [
+                      {
+                        "key": {
+                          "name": "max(avg(proxmox_vm_pressurecpusome))"
+                        },
+                        "direction": "desc"
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          ],
+          "links": []
+        }
+      },
+      "guest-pressure-io": {
+        "kind": "Panel",
+        "spec": {
+          "display": {
+            "name": "I/O pressure by guest",
+            "description": "Share of time some tasks in the guest waited for I/O"
+          },
+          "plugin": {
+            "kind": "signoz/TimeSeriesPanel",
+            "spec": {
+              "legend": {
+                "position": "bottom"
+              },
+              "formatting": {
+                "unit": "percent"
+              }
+            }
+          },
+          "queries": [
+            {
+              "kind": "time_series",
+              "spec": {
+                "name": "A",
+                "plugin": {
+                  "kind": "signoz/BuilderQuery",
+                  "spec": {
+                    "name": "A",
+                    "signal": "metrics",
+                    "aggregations": [
+                      {
+                        "metricName": "proxmox_vm_pressureiosome",
+                        "timeAggregation": "avg",
+                        "spaceAggregation": "max"
+                      }
+                    ],
+                    "filter": {
+                      "expression": "proxmox.cluster IN $cluster AND proxmox.node IN $node AND name IN $guest"
+                    },
+                    "groupBy": [
+                      {
+                        "name": "proxmox.cluster"
+                      },
+                      {
+                        "name": "vmid"
+                      },
+                      {
+                        "name": "name"
+                      }
+                    ],
+                    "legend": "{{name}} ({{vmid}})",
+                    "limit": 100,
+                    "order": [
+                      {
+                        "key": {
+                          "name": "max(avg(proxmox_vm_pressureiosome))"
+                        },
+                        "direction": "desc"
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          ],
+          "links": []
+        }
+      },
+      "storage-used": {
+        "kind": "Panel",
+        "spec": {
+          "display": {
+            "name": "Storage used",
+            "description": "Used share of each storage"
+          },
+          "plugin": {
+            "kind": "signoz/TimeSeriesPanel",
+            "spec": {
+              "legend": {
+                "position": "bottom"
+              },
+              "formatting": {
+                "unit": "percentunit"
+              },
+              "axes": {
+                "softMin": 0,
+                "softMax": 1
+              }
+            }
+          },
+          "queries": [
+            {
+              "kind": "time_series",
+              "spec": {
+                "name": "storage_used",
+                "plugin": {
+                  "kind": "signoz/CompositeQuery",
+                  "spec": {
+                    "queries": [
+                      {
+                        "type": "builder_query",
+                        "spec": {
+                          "name": "A",
+                          "signal": "metrics",
+                          "aggregations": [
+                            {
+                              "metricName": "proxmox_storage_used",
+                              "timeAggregation": "avg",
+                              "spaceAggregation": "max"
+                            }
+                          ],
+                          "filter": {
+                            "expression": "proxmox.cluster IN $cluster AND proxmox.node IN $node"
+                          },
+                          "groupBy": [
+                            {
+                              "name": "proxmox.cluster"
+                            },
+                            {
+                              "name": "proxmox.node"
+                            },
+                            {
+                              "name": "storage"
+                            }
+                          ],
+                          "disabled": true
+                        }
+                      },
+                      {
+                        "type": "builder_query",
+                        "spec": {
+                          "name": "B",
+                          "signal": "metrics",
+                          "aggregations": [
+                            {
+                              "metricName": "proxmox_storage_total",
+                              "timeAggregation": "avg",
+                              "spaceAggregation": "max"
+                            }
+                          ],
+                          "filter": {
+                            "expression": "proxmox.cluster IN $cluster AND proxmox.node IN $node"
+                          },
+                          "groupBy": [
+                            {
+                              "name": "proxmox.cluster"
+                            },
+                            {
+                              "name": "proxmox.node"
+                            },
+                            {
+                              "name": "storage"
+                            }
+                          ],
+                          "disabled": true
+                        }
+                      },
+                      {
+                        "type": "builder_formula",
+                        "spec": {
+                          "name": "F1",
+                          "expression": "A / B",
+                          "disabled": false,
+                          "limit": 100,
+                          "order": [
+                            {
+                              "key": {
+                                "name": "__result"
+                              },
+                              "direction": "desc"
+                            }
+                          ],
+                          "legend": "{{proxmox.node}} ({{proxmox.cluster}}) {{storage}}"
+                        }
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          ],
+          "links": []
+        }
+      },
+      "storage-table": {
+        "kind": "Panel",
+        "spec": {
+          "display": {
+            "name": "Storage capacity",
+            "description": "Latest total, used, and available space of each storage"
+          },
+          "plugin": {
+            "kind": "signoz/TablePanel",
+            "spec": {
+              "formatting": {
+                "columnUnits": {
+                  "A": "bytes",
+                  "B": "bytes",
+                  "C": "bytes"
+                },
+                "decimalPrecision": "1"
+              }
+            }
+          },
+          "queries": [
+            {
+              "kind": "scalar",
+              "spec": {
+                "name": "storage_table",
+                "plugin": {
+                  "kind": "signoz/CompositeQuery",
+                  "spec": {
+                    "queries": [
+                      {
+                        "type": "builder_query",
+                        "spec": {
+                          "name": "A",
+                          "signal": "metrics",
+                          "aggregations": [
+                            {
+                              "metricName": "proxmox_storage_total",
+                              "timeAggregation": "latest",
+                              "spaceAggregation": "max",
+                              "reduceTo": "last"
+                            }
+                          ],
+                          "filter": {
+                            "expression": "proxmox.cluster IN $cluster AND proxmox.node IN $node"
+                          },
+                          "groupBy": [
+                            {
+                              "name": "proxmox.cluster"
+                            },
+                            {
+                              "name": "proxmox.node"
+                            },
+                            {
+                              "name": "storage"
+                            }
+                          ],
+                          "legend": "Total",
+                          "limit": 500,
+                          "order": [
+                            {
+                              "key": {
+                                "name": "proxmox.node"
+                              },
+                              "direction": "asc"
+                            },
+                            {
+                              "key": {
+                                "name": "storage"
+                              },
+                              "direction": "asc"
+                            }
+                          ]
+                        }
+                      },
+                      {
+                        "type": "builder_query",
+                        "spec": {
+                          "name": "B",
+                          "signal": "metrics",
+                          "aggregations": [
+                            {
+                              "metricName": "proxmox_storage_used",
+                              "timeAggregation": "latest",
+                              "spaceAggregation": "max",
+                              "reduceTo": "last"
+                            }
+                          ],
+                          "filter": {
+                            "expression": "proxmox.cluster IN $cluster AND proxmox.node IN $node"
+                          },
+                          "groupBy": [
+                            {
+                              "name": "proxmox.cluster"
+                            },
+                            {
+                              "name": "proxmox.node"
+                            },
+                            {
+                              "name": "storage"
+                            }
+                          ],
+                          "legend": "Used",
+                          "limit": 500,
+                          "order": [
+                            {
+                              "key": {
+                                "name": "proxmox.node"
+                              },
+                              "direction": "asc"
+                            },
+                            {
+                              "key": {
+                                "name": "storage"
+                              },
+                              "direction": "asc"
+                            }
+                          ]
+                        }
+                      },
+                      {
+                        "type": "builder_query",
+                        "spec": {
+                          "name": "C",
+                          "signal": "metrics",
+                          "aggregations": [
+                            {
+                              "metricName": "proxmox_storage_avail",
+                              "timeAggregation": "latest",
+                              "spaceAggregation": "max",
+                              "reduceTo": "last"
+                            }
+                          ],
+                          "filter": {
+                            "expression": "proxmox.cluster IN $cluster AND proxmox.node IN $node"
+                          },
+                          "groupBy": [
+                            {
+                              "name": "proxmox.cluster"
+                            },
+                            {
+                              "name": "proxmox.node"
+                            },
+                            {
+                              "name": "storage"
+                            }
+                          ],
+                          "legend": "Available",
+                          "limit": 500,
+                          "order": [
+                            {
+                              "key": {
+                                "name": "proxmox.node"
+                              },
+                              "direction": "asc"
+                            },
+                            {
+                              "key": {
+                                "name": "storage"
+                              },
+                              "direction": "asc"
+                            }
+                          ]
+                        }
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          ],
+          "links": []
+        }
+      }
+    },
+    "layouts": [
+      {
+        "kind": "Grid",
+        "spec": {
+          "display": {
+            "title": "Overview",
+            "collapse": {
+              "open": true
+            }
+          },
+          "items": [
+            {
+              "x": 0,
+              "y": 0,
+              "width": 2,
+              "height": 3,
+              "content": {
+                "$ref": "#/spec/panels/nodes"
+              }
+            },
+            {
+              "x": 2,
+              "y": 0,
+              "width": 2,
+              "height": 3,
+              "content": {
+                "$ref": "#/spec/panels/guests"
+              }
+            },
+            {
+              "x": 4,
+              "y": 0,
+              "width": 3,
+              "height": 3,
+              "content": {
+                "$ref": "#/spec/panels/node-cpu-avg"
+              }
+            },
+            {
+              "x": 7,
+              "y": 0,
+              "width": 3,
+              "height": 3,
+              "content": {
+                "$ref": "#/spec/panels/node-mem-avg"
+              }
+            },
+            {
+              "x": 10,
+              "y": 0,
+              "width": 2,
+              "height": 3,
+              "content": {
+                "$ref": "#/spec/panels/storage-max"
+              }
+            }
+          ]
+        }
+      },
+      {
+        "kind": "Grid",
+        "spec": {
+          "display": {
+            "title": "Nodes",
+            "collapse": {
+              "open": true
+            }
+          },
+          "items": [
+            {
+              "x": 0,
+              "y": 0,
+              "width": 6,
+              "height": 7,
+              "content": {
+                "$ref": "#/spec/panels/node-cpu"
+              }
+            },
+            {
+              "x": 6,
+              "y": 0,
+              "width": 6,
+              "height": 7,
+              "content": {
+                "$ref": "#/spec/panels/node-load"
+              }
+            },
+            {
+              "x": 0,
+              "y": 7,
+              "width": 6,
+              "height": 7,
+              "content": {
+                "$ref": "#/spec/panels/node-mem"
+              }
+            },
+            {
+              "x": 6,
+              "y": 7,
+              "width": 6,
+              "height": 7,
+              "content": {
+                "$ref": "#/spec/panels/node-swap"
+              }
+            },
+            {
+              "x": 0,
+              "y": 14,
+              "width": 6,
+              "height": 7,
+              "content": {
+                "$ref": "#/spec/panels/node-net"
+              }
+            },
+            {
+              "x": 6,
+              "y": 14,
+              "width": 6,
+              "height": 7,
+              "content": {
+                "$ref": "#/spec/panels/node-rootfs"
+              }
+            }
+          ]
+        }
+      },
+      {
+        "kind": "Grid",
+        "spec": {
+          "display": {
+            "title": "Guests (VMs and containers)",
+            "collapse": {
+              "open": true
+            }
+          },
+          "items": [
+            {
+              "x": 0,
+              "y": 0,
+              "width": 12,
+              "height": 10,
+              "content": {
+                "$ref": "#/spec/panels/guest-table"
+              }
+            },
+            {
+              "x": 0,
+              "y": 10,
+              "width": 6,
+              "height": 7,
+              "content": {
+                "$ref": "#/spec/panels/guest-cpu"
+              }
+            },
+            {
+              "x": 6,
+              "y": 10,
+              "width": 6,
+              "height": 7,
+              "content": {
+                "$ref": "#/spec/panels/guest-mem"
+              }
+            },
+            {
+              "x": 0,
+              "y": 17,
+              "width": 6,
+              "height": 7,
+              "content": {
+                "$ref": "#/spec/panels/guest-disk"
+              }
+            },
+            {
+              "x": 6,
+              "y": 17,
+              "width": 6,
+              "height": 7,
+              "content": {
+                "$ref": "#/spec/panels/guest-net"
+              }
+            },
+            {
+              "x": 0,
+              "y": 24,
+              "width": 6,
+              "height": 7,
+              "content": {
+                "$ref": "#/spec/panels/guest-pressure-cpu"
+              }
+            },
+            {
+              "x": 6,
+              "y": 24,
+              "width": 6,
+              "height": 7,
+              "content": {
+                "$ref": "#/spec/panels/guest-pressure-io"
+              }
+            }
+          ]
+        }
+      },
+      {
+        "kind": "Grid",
+        "spec": {
+          "display": {
+            "title": "Storage",
+            "collapse": {
+              "open": true
+            }
+          },
+          "items": [
+            {
+              "x": 0,
+              "y": 0,
+              "width": 12,
+              "height": 7,
+              "content": {
+                "$ref": "#/spec/panels/storage-used"
+              }
+            },
+            {
+              "x": 0,
+              "y": 7,
+              "width": 12,
+              "height": 7,
+              "content": {
+                "$ref": "#/spec/panels/storage-table"
+              }
+            }
+          ]
+        }
+      }
+    ],
+    "links": []
+  }
+}
