@@ -2,7 +2,7 @@
   "spec": {
     "display": {
       "name": "Ollama",
-      "description": ""
+      "description": "Token usage, requests, duration, and errors of the applications that call Ollama."
     },
     "variables": [
       {
@@ -12,11 +12,6 @@
             "name": "service_name",
             "description": "Service name using Ollama"
           },
-          "defaultValue": [
-            "ollama-assistant-app",
-            "ollama-planner-app",
-            "ollama-research-app"
-          ],
           "allowAllValue": true,
           "allowMultiple": true,
           "customAllValue": "",
@@ -37,11 +32,8 @@
         "spec": {
           "display": {
             "name": "language",
-            "description": "SDK langauge used for OTel"
+            "description": "SDK language used for OTel"
           },
-          "defaultValue": [
-            "python"
-          ],
           "allowAllValue": true,
           "allowMultiple": true,
           "customAllValue": "",
@@ -86,7 +78,7 @@
         "spec": {
           "display": {
             "name": "Input Tokens",
-            "description": ""
+            "description": "Tokens in the prompts sent to Ollama in the selected time range."
           },
           "plugin": {
             "kind": "signoz/NumberPanel",
@@ -119,7 +111,7 @@
                     ],
                     "disabled": false,
                     "filter": {
-                      "expression": "service.name in $service_name telemetry.sdk.language in $language gen_ai.request.model in $llm_model"
+                      "expression": "gen_ai.system = 'Ollama' AND service.name IN $service_name AND telemetry.sdk.language IN $language AND gen_ai.request.model IN $llm_model"
                     },
                     "groupBy": [],
                     "order": [],
@@ -141,7 +133,7 @@
         "spec": {
           "display": {
             "name": "Number of Requests",
-            "description": ""
+            "description": "Chat requests to Ollama in each time interval, by service."
           },
           "plugin": {
             "kind": "signoz/TimeSeriesPanel",
@@ -199,7 +191,7 @@
                     ],
                     "disabled": false,
                     "filter": {
-                      "expression": "llm.request.type = 'chat' telemetry.sdk.language in $language gen_ai.request.model in $llm_model service.name IN $service_name "
+                      "expression": "llm.request.type = 'chat' AND gen_ai.system = 'Ollama' AND service.name IN $service_name AND telemetry.sdk.language IN $language AND gen_ai.request.model IN $llm_model"
                     },
                     "groupBy": [
                       {
@@ -228,7 +220,7 @@
         "spec": {
           "display": {
             "name": "Token Distribution by Model",
-            "description": ""
+            "description": "Input and output tokens of chat requests, by the model that answered."
           },
           "plugin": {
             "kind": "signoz/PieChartPanel",
@@ -272,7 +264,7 @@
                     ],
                     "disabled": false,
                     "filter": {
-                      "expression": "llm.request.type = 'chat' service.name in $service_name telemetry.sdk.language in $language"
+                      "expression": "llm.request.type = 'chat' AND gen_ai.system = 'Ollama' AND service.name IN $service_name AND telemetry.sdk.language IN $language AND gen_ai.request.model IN $llm_model"
                     },
                     "groupBy": [
                       {
@@ -301,7 +293,7 @@
         "spec": {
           "display": {
             "name": "Error Rate",
-            "description": ""
+            "description": "Percentage of chat requests to Ollama that failed."
           },
           "plugin": {
             "kind": "signoz/NumberPanel",
@@ -338,7 +330,7 @@
                           ],
                           "disabled": true,
                           "filter": {
-                            "expression": "has_error = 'true' llm.request.type = 'chat' service.name in $service_name "
+                            "expression": "has_error = 'true' AND llm.request.type = 'chat' AND gen_ai.system = 'Ollama' AND service.name IN $service_name AND telemetry.sdk.language IN $language AND gen_ai.request.model IN $llm_model"
                           },
                           "groupBy": [],
                           "order": [],
@@ -365,7 +357,7 @@
                           ],
                           "disabled": true,
                           "filter": {
-                            "expression": "has_error = 'false'  llm.request.type = 'chat' service.name in $service_name "
+                            "expression": "has_error = 'false' AND llm.request.type = 'chat' AND gen_ai.system = 'Ollama' AND service.name IN $service_name AND telemetry.sdk.language IN $language AND gen_ai.request.model IN $llm_model"
                           },
                           "groupBy": [],
                           "order": [],
@@ -405,8 +397,8 @@
         "kind": "Panel",
         "spec": {
           "display": {
-            "name": "",
-            "description": ""
+            "name": "Services and Languages Using Ollama",
+            "description": "Chat requests and average duration, by service and SDK language."
           },
           "plugin": {
             "kind": "signoz/TablePanel",
@@ -446,7 +438,7 @@
                     ],
                     "disabled": false,
                     "filter": {
-                      "expression": "llm.request.type = 'chat' "
+                      "expression": "llm.request.type = 'chat' AND gen_ai.system = 'Ollama' AND service.name IN $service_name AND telemetry.sdk.language IN $language AND gen_ai.request.model IN $llm_model"
                     },
                     "groupBy": [
                       {
@@ -480,8 +472,8 @@
         "kind": "Panel",
         "spec": {
           "display": {
-            "name": "HTTP Request Duration",
-            "description": ""
+            "name": "HTTP Request Duration (Avg)",
+            "description": "Average duration of outgoing HTTP requests, by service. This metric covers all HTTP calls, not only calls to Ollama. Select your Ollama services in the service_name variable."
           },
           "plugin": {
             "kind": "signoz/TimeSeriesPanel",
@@ -525,40 +517,97 @@
             {
               "kind": "time_series",
               "spec": {
-                "name": "A",
                 "plugin": {
-                  "kind": "signoz/BuilderQuery",
+                  "kind": "signoz/CompositeQuery",
                   "spec": {
-                    "name": "A",
-                    "signal": "metrics",
-                    "source": "",
-                    "aggregations": [
+                    "queries": [
                       {
-                        "metricName": "http.client.duration.max",
-                        "temporality": "",
-                        "timeAggregation": "avg",
-                        "spaceAggregation": "avg",
-                        "reduceTo": "avg"
-                      }
-                    ],
-                    "disabled": false,
-                    "filter": {
-                      "expression": "service.name IN $service_name "
-                    },
-                    "groupBy": [
+                        "type": "builder_query",
+                        "spec": {
+                          "name": "A",
+                          "stepInterval": 0,
+                          "signal": "metrics",
+                          "source": "",
+                          "aggregations": [
+                            {
+                              "metricName": "http.client.duration.sum",
+                              "temporality": "",
+                              "timeAggregation": "rate",
+                              "spaceAggregation": "sum",
+                              "reduceTo": "avg"
+                            }
+                          ],
+                          "disabled": true,
+                          "filter": {
+                            "expression": "service.name IN $service_name AND telemetry.sdk.language IN $language"
+                          },
+                          "groupBy": [
+                            {
+                              "name": "service.name",
+                              "signal": "",
+                              "fieldContext": "resource",
+                              "fieldDataType": "string"
+                            }
+                          ],
+                          "order": [],
+                          "having": {
+                            "expression": ""
+                          },
+                          "functions": [],
+                          "legend": ""
+                        }
+                      },
                       {
-                        "name": "service.name",
-                        "signal": "",
-                        "fieldContext": "resource",
-                        "fieldDataType": "string"
+                        "type": "builder_query",
+                        "spec": {
+                          "name": "B",
+                          "stepInterval": 0,
+                          "signal": "metrics",
+                          "source": "",
+                          "aggregations": [
+                            {
+                              "metricName": "http.client.duration.count",
+                              "temporality": "",
+                              "timeAggregation": "rate",
+                              "spaceAggregation": "sum",
+                              "reduceTo": "avg"
+                            }
+                          ],
+                          "disabled": true,
+                          "filter": {
+                            "expression": "service.name IN $service_name AND telemetry.sdk.language IN $language"
+                          },
+                          "groupBy": [
+                            {
+                              "name": "service.name",
+                              "signal": "",
+                              "fieldContext": "resource",
+                              "fieldDataType": "string"
+                            }
+                          ],
+                          "order": [],
+                          "having": {
+                            "expression": ""
+                          },
+                          "functions": [],
+                          "legend": ""
+                        }
+                      },
+                      {
+                        "type": "builder_formula",
+                        "spec": {
+                          "name": "F1",
+                          "expression": "A / B",
+                          "disabled": false,
+                          "order": null,
+                          "having": {
+                            "expression": ""
+                          },
+                          "functions": null,
+                          "legend": "{{service.name}}"
+                        }
                       }
-                    ],
-                    "order": [],
-                    "having": {
-                      "expression": ""
-                    },
-                    "functions": [],
-                    "legend": "{{service.name}}"
+                    ]
                   }
                 }
               }
@@ -571,8 +620,8 @@
         "kind": "Panel",
         "spec": {
           "display": {
-            "name": "Request Duration(P95)",
-            "description": ""
+            "name": "Request Duration (P95)",
+            "description": "95th percentile duration of chat requests to Ollama, by service."
           },
           "plugin": {
             "kind": "signoz/TimeSeriesPanel",
@@ -630,7 +679,7 @@
                     ],
                     "disabled": false,
                     "filter": {
-                      "expression": "llm.request.type = 'chat'  service.name IN $service_name "
+                      "expression": "llm.request.type = 'chat' AND gen_ai.system = 'Ollama' AND service.name IN $service_name AND telemetry.sdk.language IN $language AND gen_ai.request.model IN $llm_model"
                     },
                     "groupBy": [
                       {
@@ -659,7 +708,7 @@
         "spec": {
           "display": {
             "name": "Token Usage",
-            "description": ""
+            "description": "Input and output tokens in each time interval, by service."
           },
           "plugin": {
             "kind": "signoz/TimeSeriesPanel",
@@ -717,7 +766,7 @@
                     ],
                     "disabled": false,
                     "filter": {
-                      "expression": "telemetry.sdk.language in $language gen_ai.request.model in $llm_model service.name IN $service_name "
+                      "expression": "gen_ai.system = 'Ollama' AND service.name IN $service_name AND telemetry.sdk.language IN $language AND gen_ai.request.model IN $llm_model"
                     },
                     "groupBy": [
                       {
@@ -746,7 +795,7 @@
         "spec": {
           "display": {
             "name": "Errors",
-            "description": ""
+            "description": "The latest failed chat requests to Ollama. Select a row to open its trace."
           },
           "plugin": {
             "kind": "signoz/ListPanel",
@@ -759,9 +808,9 @@
                   "fieldDataType": "string"
                 },
                 {
-                  "name": "name",
+                  "name": "gen_ai.request.model",
                   "signal": "traces",
-                  "fieldContext": "span",
+                  "fieldContext": "attribute",
                   "fieldDataType": "string"
                 },
                 {
@@ -771,16 +820,10 @@
                   "fieldDataType": ""
                 },
                 {
-                  "name": "http_method",
+                  "name": "status_message",
                   "signal": "traces",
                   "fieldContext": "span",
-                  "fieldDataType": ""
-                },
-                {
-                  "name": "response_status_code",
-                  "signal": "traces",
-                  "fieldContext": "span",
-                  "fieldDataType": ""
+                  "fieldDataType": "string"
                 }
               ]
             }
@@ -803,10 +846,17 @@
                     ],
                     "disabled": false,
                     "filter": {
-                      "expression": "service.name IN $service_name  has_error = 'true'"
+                      "expression": "has_error = 'true' AND llm.request.type = 'chat' AND gen_ai.system = 'Ollama' AND service.name IN $service_name AND telemetry.sdk.language IN $language AND gen_ai.request.model IN $llm_model"
                     },
                     "groupBy": [],
-                    "order": [],
+                    "order": [
+                      {
+                        "key": {
+                          "name": "timestamp"
+                        },
+                        "direction": "desc"
+                      }
+                    ],
                     "selectFields": [
                       {
                         "name": "service.name",
@@ -815,9 +865,9 @@
                         "fieldDataType": "string"
                       },
                       {
-                        "name": "name",
+                        "name": "gen_ai.request.model",
                         "signal": "",
-                        "fieldContext": "span",
+                        "fieldContext": "attribute",
                         "fieldDataType": "string"
                       },
                       {
@@ -827,16 +877,10 @@
                         "fieldDataType": ""
                       },
                       {
-                        "name": "http_method",
+                        "name": "status_message",
                         "signal": "",
                         "fieldContext": "span",
-                        "fieldDataType": ""
-                      },
-                      {
-                        "name": "response_status_code",
-                        "signal": "",
-                        "fieldContext": "span",
-                        "fieldDataType": ""
+                        "fieldDataType": "string"
                       }
                     ],
                     "limit": 10,
@@ -858,7 +902,7 @@
         "spec": {
           "display": {
             "name": "Output Tokens",
-            "description": ""
+            "description": "Tokens that Ollama generated in the selected time range."
           },
           "plugin": {
             "kind": "signoz/NumberPanel",
@@ -891,7 +935,7 @@
                     ],
                     "disabled": false,
                     "filter": {
-                      "expression": "service.name in $service_name telemetry.sdk.language in $language gen_ai.request.model in $llm_model"
+                      "expression": "gen_ai.system = 'Ollama' AND service.name IN $service_name AND telemetry.sdk.language IN $language AND gen_ai.request.model IN $llm_model"
                     },
                     "groupBy": [],
                     "order": [],
@@ -913,7 +957,7 @@
         "spec": {
           "display": {
             "name": "Model Distribution",
-            "description": ""
+            "description": "Chat requests by the model that answered. Failed requests have no response model, so they show as undefined."
           },
           "plugin": {
             "kind": "signoz/PieChartPanel",
@@ -957,7 +1001,7 @@
                     ],
                     "disabled": false,
                     "filter": {
-                      "expression": "llm.request.type = 'chat' service.name in $service_name telemetry.sdk.language in $language"
+                      "expression": "llm.request.type = 'chat' AND gen_ai.system = 'Ollama' AND service.name IN $service_name AND telemetry.sdk.language IN $language AND gen_ai.request.model IN $llm_model"
                     },
                     "groupBy": [
                       {
@@ -986,7 +1030,7 @@
         "spec": {
           "display": {
             "name": "Logs",
-            "description": ""
+            "description": "Latest logs of the selected services. Logs do not say whether they relate to Ollama, so select your Ollama services in the service_name variable."
           },
           "plugin": {
             "kind": "signoz/ListPanel",
@@ -1025,7 +1069,7 @@
                     ],
                     "disabled": false,
                     "filter": {
-                      "expression": "service.name IN $service_name "
+                      "expression": "service.name IN $service_name AND telemetry.sdk.language IN $language"
                     },
                     "groupBy": [],
                     "order": [],
@@ -1133,16 +1177,16 @@
             {
               "x": 0,
               "y": 18,
-              "width": 6,
-              "height": 6,
+              "width": 12,
+              "height": 5,
               "content": {
                 "$ref": "#/spec/panels/676e7814-03cc-4850-8097-86da5418a5ab"
               }
             },
             {
-              "x": 6,
-              "y": 18,
-              "width": 6,
+              "x": 0,
+              "y": 23,
+              "width": 12,
               "height": 6,
               "content": {
                 "$ref": "#/spec/panels/92db876a-7b29-44c6-8bd5-2615a3e7bf08"
@@ -1150,8 +1194,8 @@
             },
             {
               "x": 0,
-              "y": 24,
-              "width": 6,
+              "y": 29,
+              "width": 12,
               "height": 6,
               "content": {
                 "$ref": "#/spec/panels/fbbf3c99-85b9-466b-bb47-62988fb9a0e2"
