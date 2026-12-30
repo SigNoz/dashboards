@@ -96,7 +96,7 @@ This panel breaks down costs by model, translating usage patterns into actual do
 
 ### Cache Efficiency %
 
-This panel calculates the percentage of tokens served from cache versus fresh input tokens. High cache efficiency means lower costs and faster responses. It's a key metric for understanding how well prompt caching is working in your workflows.
+This panel calculates the percentage of input tokens served from cache, out of fresh input, cache reads and cache writes. High cache efficiency means lower costs and faster responses. It's a key metric for understanding how well prompt caching is working in your workflows.
 
 <img width="481" height="225" alt="Screenshot 2026-04-15 at 11 12 13 AM" src="https://github.com/user-attachments/assets/95c24c0b-d7b6-496c-aa4d-b7826d400467" />
 
