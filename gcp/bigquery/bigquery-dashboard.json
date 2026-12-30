@@ -1,0 +1,1427 @@
+{
+  "schemaVersion": "v6",
+  "generateName": true,
+  "tags": [
+    {
+      "key": "technology",
+      "value": "bigquery"
+    },
+    {
+      "key": "cloud",
+      "value": "gcp"
+    },
+    {
+      "key": "signal",
+      "value": "metrics"
+    }
+  ],
+  "spec": {
+    "display": {
+      "name": "Google BigQuery",
+      "description": "Query volume, errors, billed data, slots, storage, and uploads of Google BigQuery, from Google Cloud Monitoring metrics."
+    },
+    "duration": "1d",
+    "variables": [
+      {
+        "kind": "ListVariable",
+        "spec": {
+          "name": "project_id",
+          "display": {
+            "name": "Project",
+            "description": "Google Cloud project. Filters every panel."
+          },
+          "allowMultiple": true,
+          "allowAllValue": true,
+          "sort": "alphabetical-asc",
+          "plugin": {
+            "kind": "signoz/DynamicVariable",
+            "spec": {
+              "name": "project_id",
+              "signal": "metrics"
+            }
+          }
+        }
+      },
+      {
+        "kind": "ListVariable",
+        "spec": {
+          "name": "dataset_id",
+          "display": {
+            "name": "Dataset",
+            "description": "BigQuery dataset. Filters the Storage and Uploads sections."
+          },
+          "allowMultiple": true,
+          "allowAllValue": true,
+          "sort": "alphabetical-asc",
+          "plugin": {
+            "kind": "signoz/DynamicVariable",
+            "spec": {
+              "name": "dataset_id",
+              "signal": "metrics"
+            }
+          }
+        }
+      }
+    ],
+    "panels": {
+      "queries-run": {
+        "kind": "Panel",
+        "spec": {
+          "display": {
+            "name": "Queries run",
+            "description": "Number of queries that finished in the selected time range, successful and failed."
+          },
+          "plugin": {
+            "kind": "signoz/NumberPanel",
+            "spec": {
+              "formatting": {
+                "decimalPrecision": "0"
+              }
+            }
+          },
+          "queries": [
+            {
+              "kind": "scalar",
+              "spec": {
+                "name": "A",
+                "plugin": {
+                  "kind": "signoz/BuilderQuery",
+                  "spec": {
+                    "signal": "metrics",
+                    "name": "A",
+                    "aggregations": [
+                      {
+                        "metricName": "bigquery.googleapis.com/query/execution_count_v2",
+                        "timeAggregation": "increase",
+                        "spaceAggregation": "sum",
+                        "reduceTo": "sum"
+                      }
+                    ],
+                    "filter": {
+                      "expression": "project_id IN $project_id"
+                    },
+                    "order": [
+                      {
+                        "key": {
+                          "name": "__result"
+                        },
+                        "direction": "desc"
+                      }
+                    ],
+                    "limit": 100
+                  }
+                }
+              }
+            }
+          ]
+        }
+      },
+      "failed-queries-percent": {
+        "kind": "Panel",
+        "spec": {
+          "display": {
+            "name": "Failed queries (%)",
+            "description": "Share of queries that finished with an error in the selected time range."
+          },
+          "plugin": {
+            "kind": "signoz/NumberPanel",
+            "spec": {
+              "formatting": {
+                "unit": "percent"
+              }
+            }
+          },
+          "queries": [
+            {
+              "kind": "scalar",
+              "spec": {
+                "name": "A",
+                "plugin": {
+                  "kind": "signoz/CompositeQuery",
+                  "spec": {
+                    "queries": [
+                      {
+                        "type": "builder_query",
+                        "spec": {
+                          "signal": "metrics",
+                          "name": "A",
+                          "aggregations": [
+                            {
+                              "metricName": "bigquery.googleapis.com/query/execution_count_v2",
+                              "timeAggregation": "increase",
+                              "spaceAggregation": "sum",
+                              "reduceTo": "sum"
+                            }
+                          ],
+                          "filter": {
+                            "expression": "project_id IN $project_id AND status = 'ok'"
+                          },
+                          "disabled": true
+                        }
+                      },
+                      {
+                        "type": "builder_query",
+                        "spec": {
+                          "signal": "metrics",
+                          "name": "B",
+                          "aggregations": [
+                            {
+                              "metricName": "bigquery.googleapis.com/query/execution_count_v2",
+                              "timeAggregation": "increase",
+                              "spaceAggregation": "sum",
+                              "reduceTo": "sum"
+                            }
+                          ],
+                          "filter": {
+                            "expression": "project_id IN $project_id"
+                          },
+                          "disabled": true
+                        }
+                      },
+                      {
+                        "type": "builder_formula",
+                        "spec": {
+                          "name": "F1",
+                          "expression": "(B - A) / B * 100",
+                          "legend": "Failed queries",
+                          "order": [
+                            {
+                              "key": {
+                                "name": "__result"
+                              },
+                              "direction": "desc"
+                            }
+                          ],
+                          "limit": 100
+                        }
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          ]
+        }
+      },
+      "bytes-billed": {
+        "kind": "Panel",
+        "spec": {
+          "display": {
+            "name": "Data billed",
+            "description": "Query data billed in the selected time range. With capacity pricing, slots set the cost instead."
+          },
+          "plugin": {
+            "kind": "signoz/NumberPanel",
+            "spec": {
+              "formatting": {
+                "unit": "By"
+              }
+            }
+          },
+          "queries": [
+            {
+              "kind": "scalar",
+              "spec": {
+                "name": "A",
+                "plugin": {
+                  "kind": "signoz/BuilderQuery",
+                  "spec": {
+                    "signal": "metrics",
+                    "name": "A",
+                    "aggregations": [
+                      {
+                        "metricName": "bigquery.googleapis.com/query/statement_scanned_bytes_billed",
+                        "timeAggregation": "increase",
+                        "spaceAggregation": "sum",
+                        "reduceTo": "sum"
+                      }
+                    ],
+                    "filter": {
+                      "expression": "project_id IN $project_id"
+                    },
+                    "order": [
+                      {
+                        "key": {
+                          "name": "__result"
+                        },
+                        "direction": "desc"
+                      }
+                    ],
+                    "limit": 100
+                  }
+                }
+              }
+            }
+          ]
+        }
+      },
+      "stored-total": {
+        "kind": "Panel",
+        "spec": {
+          "display": {
+            "name": "Data stored",
+            "description": "Latest logical size of all tables. Google Cloud publishes this metric about 3 hours late, so select a longer time range."
+          },
+          "plugin": {
+            "kind": "signoz/NumberPanel",
+            "spec": {
+              "formatting": {
+                "unit": "By"
+              }
+            }
+          },
+          "queries": [
+            {
+              "kind": "scalar",
+              "spec": {
+                "name": "A",
+                "plugin": {
+                  "kind": "signoz/BuilderQuery",
+                  "spec": {
+                    "signal": "metrics",
+                    "name": "A",
+                    "aggregations": [
+                      {
+                        "metricName": "bigquery.googleapis.com/storage/stored_bytes",
+                        "timeAggregation": "latest",
+                        "spaceAggregation": "sum",
+                        "reduceTo": "last"
+                      }
+                    ],
+                    "filter": {
+                      "expression": "project_id IN $project_id"
+                    },
+                    "stepInterval": 3600,
+                    "order": [
+                      {
+                        "key": {
+                          "name": "__result"
+                        },
+                        "direction": "desc"
+                      }
+                    ],
+                    "limit": 100
+                  }
+                }
+              }
+            }
+          ]
+        }
+      },
+      "queries-by-status": {
+        "kind": "Panel",
+        "spec": {
+          "display": {
+            "name": "Queries by status",
+            "description": "Number of finished queries in each chart interval. The status is ok or the reason for the error."
+          },
+          "plugin": {
+            "kind": "signoz/BarChartPanel",
+            "spec": {
+              "legend": {
+                "position": "bottom"
+              },
+              "axes": {
+                "softMin": 0
+              },
+              "visualization": {
+                "stackedBarChart": true
+              },
+              "formatting": {
+                "decimalPrecision": "0"
+              }
+            }
+          },
+          "queries": [
+            {
+              "kind": "time_series",
+              "spec": {
+                "name": "A",
+                "plugin": {
+                  "kind": "signoz/BuilderQuery",
+                  "spec": {
+                    "signal": "metrics",
+                    "name": "A",
+                    "aggregations": [
+                      {
+                        "metricName": "bigquery.googleapis.com/query/execution_count_v2",
+                        "timeAggregation": "increase",
+                        "spaceAggregation": "sum"
+                      }
+                    ],
+                    "filter": {
+                      "expression": "project_id IN $project_id"
+                    },
+                    "groupBy": [
+                      {
+                        "name": "status",
+                        "fieldContext": "attribute",
+                        "fieldDataType": "string",
+                        "signal": "metrics"
+                      }
+                    ],
+                    "legend": "{{status}}",
+                    "order": [
+                      {
+                        "key": {
+                          "name": "__result"
+                        },
+                        "direction": "desc"
+                      }
+                    ],
+                    "limit": 100
+                  }
+                }
+              }
+            }
+          ]
+        }
+      },
+      "failed-queries-by-error": {
+        "kind": "Panel",
+        "spec": {
+          "display": {
+            "name": "Failed queries by error",
+            "description": "Number of failed queries in each chart interval, by the reason for the error."
+          },
+          "plugin": {
+            "kind": "signoz/BarChartPanel",
+            "spec": {
+              "legend": {
+                "position": "bottom"
+              },
+              "axes": {
+                "softMin": 0
+              },
+              "visualization": {
+                "stackedBarChart": true
+              },
+              "formatting": {
+                "decimalPrecision": "0"
+              }
+            }
+          },
+          "queries": [
+            {
+              "kind": "time_series",
+              "spec": {
+                "name": "A",
+                "plugin": {
+                  "kind": "signoz/BuilderQuery",
+                  "spec": {
+                    "signal": "metrics",
+                    "name": "A",
+                    "aggregations": [
+                      {
+                        "metricName": "bigquery.googleapis.com/query/execution_count_v2",
+                        "timeAggregation": "increase",
+                        "spaceAggregation": "sum"
+                      }
+                    ],
+                    "filter": {
+                      "expression": "project_id IN $project_id AND status EXISTS AND status != 'ok'"
+                    },
+                    "groupBy": [
+                      {
+                        "name": "status",
+                        "fieldContext": "attribute",
+                        "fieldDataType": "string",
+                        "signal": "metrics"
+                      }
+                    ],
+                    "legend": "{{status}}",
+                    "order": [
+                      {
+                        "key": {
+                          "name": "__result"
+                        },
+                        "direction": "desc"
+                      }
+                    ],
+                    "limit": 100
+                  }
+                }
+              }
+            }
+          ]
+        }
+      },
+      "cached-queries-percent": {
+        "kind": "Panel",
+        "spec": {
+          "display": {
+            "name": "Queries served from cache (%)",
+            "description": "Share of finished queries that used cached results. BigQuery does not bill these queries for data."
+          },
+          "plugin": {
+            "kind": "signoz/TimeSeriesPanel",
+            "spec": {
+              "legend": {
+                "position": "bottom"
+              },
+              "axes": {
+                "softMin": 0
+              },
+              "chartAppearance": {
+                "lineInterpolation": "linear",
+                "spanGaps": {
+                  "fillOnlyBelow": true,
+                  "fillLessThan": "1h"
+                }
+              },
+              "formatting": {
+                "unit": "percent"
+              }
+            }
+          },
+          "queries": [
+            {
+              "kind": "time_series",
+              "spec": {
+                "name": "A",
+                "plugin": {
+                  "kind": "signoz/CompositeQuery",
+                  "spec": {
+                    "queries": [
+                      {
+                        "type": "builder_query",
+                        "spec": {
+                          "signal": "metrics",
+                          "name": "A",
+                          "aggregations": [
+                            {
+                              "metricName": "bigquery.googleapis.com/query/execution_count_v2",
+                              "timeAggregation": "increase",
+                              "spaceAggregation": "sum"
+                            }
+                          ],
+                          "filter": {
+                            "expression": "project_id IN $project_id AND caching_mode = 'CACHED_RESULTS'"
+                          },
+                          "disabled": true
+                        }
+                      },
+                      {
+                        "type": "builder_query",
+                        "spec": {
+                          "signal": "metrics",
+                          "name": "B",
+                          "aggregations": [
+                            {
+                              "metricName": "bigquery.googleapis.com/query/execution_count_v2",
+                              "timeAggregation": "increase",
+                              "spaceAggregation": "sum"
+                            }
+                          ],
+                          "filter": {
+                            "expression": "project_id IN $project_id"
+                          },
+                          "disabled": true
+                        }
+                      },
+                      {
+                        "type": "builder_formula",
+                        "spec": {
+                          "name": "F1",
+                          "expression": "A / B * 100",
+                          "legend": "Cached queries",
+                          "order": [
+                            {
+                              "key": {
+                                "name": "__result"
+                              },
+                              "direction": "desc"
+                            }
+                          ],
+                          "limit": 100
+                        }
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          ]
+        }
+      },
+      "bytes-billed-by-statement": {
+        "kind": "Panel",
+        "spec": {
+          "display": {
+            "name": "Data billed by statement type",
+            "description": "Query data billed in each chart interval, by SQL statement type."
+          },
+          "plugin": {
+            "kind": "signoz/BarChartPanel",
+            "spec": {
+              "legend": {
+                "position": "bottom"
+              },
+              "axes": {
+                "softMin": 0
+              },
+              "visualization": {
+                "stackedBarChart": true
+              },
+              "formatting": {
+                "unit": "By"
+              }
+            }
+          },
+          "queries": [
+            {
+              "kind": "time_series",
+              "spec": {
+                "name": "A",
+                "plugin": {
+                  "kind": "signoz/BuilderQuery",
+                  "spec": {
+                    "signal": "metrics",
+                    "name": "A",
+                    "aggregations": [
+                      {
+                        "metricName": "bigquery.googleapis.com/query/statement_scanned_bytes_billed",
+                        "timeAggregation": "increase",
+                        "spaceAggregation": "sum"
+                      }
+                    ],
+                    "filter": {
+                      "expression": "project_id IN $project_id"
+                    },
+                    "groupBy": [
+                      {
+                        "name": "statement_type",
+                        "fieldContext": "attribute",
+                        "fieldDataType": "string",
+                        "signal": "metrics"
+                      }
+                    ],
+                    "legend": "{{statement_type}}",
+                    "order": [
+                      {
+                        "key": {
+                          "name": "__result"
+                        },
+                        "direction": "desc"
+                      }
+                    ],
+                    "limit": 100
+                  }
+                }
+              }
+            }
+          ]
+        }
+      },
+      "running-jobs": {
+        "kind": "Panel",
+        "spec": {
+          "display": {
+            "name": "Running jobs",
+            "description": "Peak number of running jobs in each chart interval, by job type and priority. The peaks of several projects are added together."
+          },
+          "plugin": {
+            "kind": "signoz/TimeSeriesPanel",
+            "spec": {
+              "legend": {
+                "position": "bottom",
+                "customColors": {
+                  "query (interactive)": "#4E74F8",
+                  "query (batch)": "#F5B225",
+                  "load (batch)": "#25E192"
+                }
+              },
+              "axes": {
+                "softMin": 0
+              },
+              "chartAppearance": {
+                "lineInterpolation": "linear"
+              }
+            }
+          },
+          "queries": [
+            {
+              "kind": "time_series",
+              "spec": {
+                "name": "A",
+                "plugin": {
+                  "kind": "signoz/BuilderQuery",
+                  "spec": {
+                    "signal": "metrics",
+                    "name": "A",
+                    "aggregations": [
+                      {
+                        "metricName": "bigquery.googleapis.com/job/num_in_flight",
+                        "timeAggregation": "max",
+                        "spaceAggregation": "sum"
+                      }
+                    ],
+                    "filter": {
+                      "expression": "project_id IN $project_id AND state = 'running'"
+                    },
+                    "groupBy": [
+                      {
+                        "name": "job_type",
+                        "fieldContext": "attribute",
+                        "fieldDataType": "string",
+                        "signal": "metrics"
+                      },
+                      {
+                        "name": "priority",
+                        "fieldContext": "attribute",
+                        "fieldDataType": "string",
+                        "signal": "metrics"
+                      }
+                    ],
+                    "legend": "{{job_type}} ({{priority}})",
+                    "order": [
+                      {
+                        "key": {
+                          "name": "__result"
+                        },
+                        "direction": "desc"
+                      }
+                    ],
+                    "limit": 100
+                  }
+                }
+              }
+            }
+          ]
+        }
+      },
+      "pending-jobs": {
+        "kind": "Panel",
+        "spec": {
+          "display": {
+            "name": "Pending jobs",
+            "description": "Peak number of jobs that wait to start in each chart interval, by job type and priority. The peaks of several projects are added together."
+          },
+          "plugin": {
+            "kind": "signoz/TimeSeriesPanel",
+            "spec": {
+              "legend": {
+                "position": "bottom",
+                "customColors": {
+                  "query (interactive)": "#4E74F8",
+                  "query (batch)": "#F5B225",
+                  "load (batch)": "#25E192"
+                }
+              },
+              "axes": {
+                "softMin": 0
+              },
+              "chartAppearance": {
+                "lineInterpolation": "linear"
+              }
+            }
+          },
+          "queries": [
+            {
+              "kind": "time_series",
+              "spec": {
+                "name": "A",
+                "plugin": {
+                  "kind": "signoz/BuilderQuery",
+                  "spec": {
+                    "signal": "metrics",
+                    "name": "A",
+                    "aggregations": [
+                      {
+                        "metricName": "bigquery.googleapis.com/job/num_in_flight",
+                        "timeAggregation": "max",
+                        "spaceAggregation": "sum"
+                      }
+                    ],
+                    "filter": {
+                      "expression": "project_id IN $project_id AND state = 'pending'"
+                    },
+                    "groupBy": [
+                      {
+                        "name": "job_type",
+                        "fieldContext": "attribute",
+                        "fieldDataType": "string",
+                        "signal": "metrics"
+                      },
+                      {
+                        "name": "priority",
+                        "fieldContext": "attribute",
+                        "fieldDataType": "string",
+                        "signal": "metrics"
+                      }
+                    ],
+                    "legend": "{{job_type}} ({{priority}})",
+                    "order": [
+                      {
+                        "key": {
+                          "name": "__result"
+                        },
+                        "direction": "desc"
+                      }
+                    ],
+                    "limit": 100
+                  }
+                }
+              }
+            }
+          ]
+        }
+      },
+      "slots-in-use": {
+        "kind": "Panel",
+        "spec": {
+          "display": {
+            "name": "Slots in use by project",
+            "description": "Average number of slots that query jobs use."
+          },
+          "plugin": {
+            "kind": "signoz/TimeSeriesPanel",
+            "spec": {
+              "legend": {
+                "position": "bottom"
+              },
+              "axes": {
+                "softMin": 0
+              },
+              "chartAppearance": {
+                "lineInterpolation": "linear",
+                "spanGaps": {
+                  "fillOnlyBelow": true,
+                  "fillLessThan": "1h"
+                }
+              }
+            }
+          },
+          "queries": [
+            {
+              "kind": "time_series",
+              "spec": {
+                "name": "A",
+                "plugin": {
+                  "kind": "signoz/BuilderQuery",
+                  "spec": {
+                    "signal": "metrics",
+                    "name": "A",
+                    "aggregations": [
+                      {
+                        "metricName": "bigquery.googleapis.com/slots/allocated_for_project",
+                        "timeAggregation": "avg",
+                        "spaceAggregation": "sum"
+                      }
+                    ],
+                    "filter": {
+                      "expression": "project_id IN $project_id"
+                    },
+                    "groupBy": [
+                      {
+                        "name": "project_id",
+                        "fieldContext": "resource",
+                        "fieldDataType": "string",
+                        "signal": "metrics"
+                      }
+                    ],
+                    "legend": "{{project_id}}",
+                    "order": [
+                      {
+                        "key": {
+                          "name": "__result"
+                        },
+                        "direction": "desc"
+                      }
+                    ],
+                    "limit": 100
+                  }
+                }
+              }
+            }
+          ]
+        }
+      },
+      "stored-by-dataset": {
+        "kind": "Panel",
+        "spec": {
+          "display": {
+            "name": "Data stored by dataset",
+            "description": "Logical size of each dataset, for up to 100 datasets. Google Cloud publishes this metric about 3 hours late, so select a longer time range."
+          },
+          "plugin": {
+            "kind": "signoz/TimeSeriesPanel",
+            "spec": {
+              "legend": {
+                "position": "bottom"
+              },
+              "axes": {
+                "softMin": 0
+              },
+              "chartAppearance": {
+                "lineInterpolation": "linear"
+              },
+              "formatting": {
+                "unit": "By"
+              }
+            }
+          },
+          "queries": [
+            {
+              "kind": "time_series",
+              "spec": {
+                "name": "A",
+                "plugin": {
+                  "kind": "signoz/BuilderQuery",
+                  "spec": {
+                    "signal": "metrics",
+                    "name": "A",
+                    "aggregations": [
+                      {
+                        "metricName": "bigquery.googleapis.com/storage/stored_bytes",
+                        "timeAggregation": "latest",
+                        "spaceAggregation": "sum"
+                      }
+                    ],
+                    "filter": {
+                      "expression": "project_id IN $project_id AND dataset_id IN $dataset_id"
+                    },
+                    "groupBy": [
+                      {
+                        "name": "project_id",
+                        "fieldContext": "resource",
+                        "fieldDataType": "string",
+                        "signal": "metrics"
+                      },
+                      {
+                        "name": "dataset_id",
+                        "fieldContext": "resource",
+                        "fieldDataType": "string",
+                        "signal": "metrics"
+                      }
+                    ],
+                    "legend": "{{dataset_id}} ({{project_id}})",
+                    "order": [
+                      {
+                        "key": {
+                          "name": "__result"
+                        },
+                        "direction": "desc"
+                      }
+                    ],
+                    "limit": 100
+                  }
+                }
+              }
+            }
+          ]
+        }
+      },
+      "tables-by-dataset": {
+        "kind": "Panel",
+        "spec": {
+          "display": {
+            "name": "Tables by dataset",
+            "description": "Number of tables in each dataset, for up to 100 datasets. Google Cloud publishes this metric about 3 hours late, so select a longer time range."
+          },
+          "plugin": {
+            "kind": "signoz/TimeSeriesPanel",
+            "spec": {
+              "legend": {
+                "position": "bottom"
+              },
+              "axes": {
+                "softMin": 0
+              },
+              "chartAppearance": {
+                "lineInterpolation": "linear"
+              },
+              "formatting": {
+                "decimalPrecision": "0"
+              }
+            }
+          },
+          "queries": [
+            {
+              "kind": "time_series",
+              "spec": {
+                "name": "A",
+                "plugin": {
+                  "kind": "signoz/BuilderQuery",
+                  "spec": {
+                    "signal": "metrics",
+                    "name": "A",
+                    "aggregations": [
+                      {
+                        "metricName": "bigquery.googleapis.com/storage/table_count",
+                        "timeAggregation": "latest",
+                        "spaceAggregation": "sum"
+                      }
+                    ],
+                    "filter": {
+                      "expression": "project_id IN $project_id AND dataset_id IN $dataset_id"
+                    },
+                    "groupBy": [
+                      {
+                        "name": "project_id",
+                        "fieldContext": "resource",
+                        "fieldDataType": "string",
+                        "signal": "metrics"
+                      },
+                      {
+                        "name": "dataset_id",
+                        "fieldContext": "resource",
+                        "fieldDataType": "string",
+                        "signal": "metrics"
+                      }
+                    ],
+                    "legend": "{{dataset_id}} ({{project_id}})",
+                    "order": [
+                      {
+                        "key": {
+                          "name": "__result"
+                        },
+                        "direction": "desc"
+                      }
+                    ],
+                    "limit": 100
+                  }
+                }
+              }
+            }
+          ]
+        }
+      },
+      "largest-tables": {
+        "kind": "Panel",
+        "spec": {
+          "display": {
+            "name": "Largest tables",
+            "description": "Latest logical size of the 20 largest tables, from the last 6 hours of the selected time range, so that deleted tables drop out. Google Cloud reports a size for the top 100 tables of each dataset."
+          },
+          "plugin": {
+            "kind": "signoz/TablePanel",
+            "spec": {
+              "formatting": {
+                "columnUnits": {
+                  "A": "By"
+                }
+              },
+              "visualization": {
+                "timePreference": "last_6_hr"
+              }
+            }
+          },
+          "queries": [
+            {
+              "kind": "scalar",
+              "spec": {
+                "name": "A",
+                "plugin": {
+                  "kind": "signoz/BuilderQuery",
+                  "spec": {
+                    "signal": "metrics",
+                    "name": "A",
+                    "aggregations": [
+                      {
+                        "metricName": "bigquery.googleapis.com/storage/stored_bytes",
+                        "timeAggregation": "latest",
+                        "spaceAggregation": "sum",
+                        "reduceTo": "last"
+                      }
+                    ],
+                    "filter": {
+                      "expression": "project_id IN $project_id AND dataset_id IN $dataset_id AND table EXISTS"
+                    },
+                    "groupBy": [
+                      {
+                        "name": "project_id",
+                        "fieldContext": "resource",
+                        "fieldDataType": "string",
+                        "signal": "metrics"
+                      },
+                      {
+                        "name": "dataset_id",
+                        "fieldContext": "resource",
+                        "fieldDataType": "string",
+                        "signal": "metrics"
+                      },
+                      {
+                        "name": "table",
+                        "fieldContext": "attribute",
+                        "fieldDataType": "string",
+                        "signal": "metrics"
+                      }
+                    ],
+                    "legend": "Size",
+                    "stepInterval": 3600,
+                    "order": [
+                      {
+                        "key": {
+                          "name": "__result"
+                        },
+                        "direction": "desc"
+                      }
+                    ],
+                    "limit": 20
+                  }
+                }
+              }
+            }
+          ]
+        }
+      },
+      "rows-uploaded": {
+        "kind": "Panel",
+        "spec": {
+          "display": {
+            "name": "Rows uploaded by method",
+            "description": "Rows added in each chart interval by load jobs (import) and streaming inserts (streaming). Google Cloud publishes this metric about 6 hours late, so select a longer time range."
+          },
+          "plugin": {
+            "kind": "signoz/BarChartPanel",
+            "spec": {
+              "legend": {
+                "position": "bottom"
+              },
+              "axes": {
+                "softMin": 0
+              },
+              "visualization": {
+                "stackedBarChart": true
+              },
+              "formatting": {
+                "decimalPrecision": "0"
+              }
+            }
+          },
+          "queries": [
+            {
+              "kind": "time_series",
+              "spec": {
+                "name": "A",
+                "plugin": {
+                  "kind": "signoz/BuilderQuery",
+                  "spec": {
+                    "signal": "metrics",
+                    "name": "A",
+                    "aggregations": [
+                      {
+                        "metricName": "bigquery.googleapis.com/storage/uploaded_row_count",
+                        "timeAggregation": "increase",
+                        "spaceAggregation": "sum"
+                      }
+                    ],
+                    "filter": {
+                      "expression": "project_id IN $project_id AND dataset_id IN $dataset_id"
+                    },
+                    "groupBy": [
+                      {
+                        "name": "api",
+                        "fieldContext": "attribute",
+                        "fieldDataType": "string",
+                        "signal": "metrics"
+                      }
+                    ],
+                    "legend": "{{api}}",
+                    "order": [
+                      {
+                        "key": {
+                          "name": "__result"
+                        },
+                        "direction": "desc"
+                      }
+                    ],
+                    "limit": 100
+                  }
+                }
+              }
+            }
+          ]
+        }
+      },
+      "bytes-uploaded": {
+        "kind": "Panel",
+        "spec": {
+          "display": {
+            "name": "Data uploaded by dataset",
+            "description": "Data added in each chart interval by load jobs and streaming inserts, for up to 100 datasets. Google Cloud publishes this metric about 6 hours late, so select a longer time range."
+          },
+          "plugin": {
+            "kind": "signoz/BarChartPanel",
+            "spec": {
+              "legend": {
+                "position": "bottom"
+              },
+              "axes": {
+                "softMin": 0
+              },
+              "visualization": {
+                "stackedBarChart": true
+              },
+              "formatting": {
+                "unit": "By"
+              }
+            }
+          },
+          "queries": [
+            {
+              "kind": "time_series",
+              "spec": {
+                "name": "A",
+                "plugin": {
+                  "kind": "signoz/BuilderQuery",
+                  "spec": {
+                    "signal": "metrics",
+                    "name": "A",
+                    "aggregations": [
+                      {
+                        "metricName": "bigquery.googleapis.com/storage/uploaded_bytes",
+                        "timeAggregation": "increase",
+                        "spaceAggregation": "sum"
+                      }
+                    ],
+                    "filter": {
+                      "expression": "project_id IN $project_id AND dataset_id IN $dataset_id"
+                    },
+                    "groupBy": [
+                      {
+                        "name": "project_id",
+                        "fieldContext": "resource",
+                        "fieldDataType": "string",
+                        "signal": "metrics"
+                      },
+                      {
+                        "name": "dataset_id",
+                        "fieldContext": "resource",
+                        "fieldDataType": "string",
+                        "signal": "metrics"
+                      }
+                    ],
+                    "legend": "{{dataset_id}} ({{project_id}})",
+                    "order": [
+                      {
+                        "key": {
+                          "name": "__result"
+                        },
+                        "direction": "desc"
+                      }
+                    ],
+                    "limit": 100
+                  }
+                }
+              }
+            }
+          ]
+        }
+      }
+    },
+    "layouts": [
+      {
+        "kind": "Grid",
+        "spec": {
+          "display": {
+            "title": "Overview",
+            "collapse": {
+              "open": true
+            }
+          },
+          "items": [
+            {
+              "x": 0,
+              "y": 0,
+              "width": 3,
+              "height": 3,
+              "content": {
+                "$ref": "#/spec/panels/queries-run"
+              }
+            },
+            {
+              "x": 3,
+              "y": 0,
+              "width": 3,
+              "height": 3,
+              "content": {
+                "$ref": "#/spec/panels/failed-queries-percent"
+              }
+            },
+            {
+              "x": 6,
+              "y": 0,
+              "width": 3,
+              "height": 3,
+              "content": {
+                "$ref": "#/spec/panels/bytes-billed"
+              }
+            },
+            {
+              "x": 9,
+              "y": 0,
+              "width": 3,
+              "height": 3,
+              "content": {
+                "$ref": "#/spec/panels/stored-total"
+              }
+            }
+          ]
+        }
+      },
+      {
+        "kind": "Grid",
+        "spec": {
+          "display": {
+            "title": "Queries and cost",
+            "collapse": {
+              "open": true
+            }
+          },
+          "items": [
+            {
+              "x": 0,
+              "y": 0,
+              "width": 6,
+              "height": 7,
+              "content": {
+                "$ref": "#/spec/panels/queries-by-status"
+              }
+            },
+            {
+              "x": 6,
+              "y": 0,
+              "width": 6,
+              "height": 7,
+              "content": {
+                "$ref": "#/spec/panels/failed-queries-by-error"
+              }
+            },
+            {
+              "x": 0,
+              "y": 7,
+              "width": 6,
+              "height": 7,
+              "content": {
+                "$ref": "#/spec/panels/bytes-billed-by-statement"
+              }
+            },
+            {
+              "x": 6,
+              "y": 7,
+              "width": 6,
+              "height": 7,
+              "content": {
+                "$ref": "#/spec/panels/cached-queries-percent"
+              }
+            }
+          ]
+        }
+      },
+      {
+        "kind": "Grid",
+        "spec": {
+          "display": {
+            "title": "Jobs and slots",
+            "collapse": {
+              "open": true
+            }
+          },
+          "items": [
+            {
+              "x": 0,
+              "y": 0,
+              "width": 4,
+              "height": 7,
+              "content": {
+                "$ref": "#/spec/panels/running-jobs"
+              }
+            },
+            {
+              "x": 4,
+              "y": 0,
+              "width": 4,
+              "height": 7,
+              "content": {
+                "$ref": "#/spec/panels/pending-jobs"
+              }
+            },
+            {
+              "x": 8,
+              "y": 0,
+              "width": 4,
+              "height": 7,
+              "content": {
+                "$ref": "#/spec/panels/slots-in-use"
+              }
+            }
+          ]
+        }
+      },
+      {
+        "kind": "Grid",
+        "spec": {
+          "display": {
+            "title": "Storage",
+            "collapse": {
+              "open": true
+            }
+          },
+          "items": [
+            {
+              "x": 0,
+              "y": 0,
+              "width": 6,
+              "height": 7,
+              "content": {
+                "$ref": "#/spec/panels/stored-by-dataset"
+              }
+            },
+            {
+              "x": 6,
+              "y": 0,
+              "width": 6,
+              "height": 7,
+              "content": {
+                "$ref": "#/spec/panels/tables-by-dataset"
+              }
+            },
+            {
+              "x": 0,
+              "y": 7,
+              "width": 12,
+              "height": 8,
+              "content": {
+                "$ref": "#/spec/panels/largest-tables"
+              }
+            }
+          ]
+        }
+      },
+      {
+        "kind": "Grid",
+        "spec": {
+          "display": {
+            "title": "Uploads",
+            "collapse": {
+              "open": true
+            }
+          },
+          "items": [
+            {
+              "x": 0,
+              "y": 0,
+              "width": 6,
+              "height": 7,
+              "content": {
+                "$ref": "#/spec/panels/rows-uploaded"
+              }
+            },
+            {
+              "x": 6,
+              "y": 0,
+              "width": 6,
+              "height": 7,
+              "content": {
+                "$ref": "#/spec/panels/bytes-uploaded"
+              }
+            }
+          ]
+        }
+      }
+    ],
+    "links": []
+  }
+}
